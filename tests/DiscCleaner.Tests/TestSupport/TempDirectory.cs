@@ -1,3 +1,5 @@
+using DiscCleaner.Core.Paths;
+
 namespace DiscCleaner.Tests.TestSupport;
 
 /// <summary>
@@ -17,10 +19,13 @@ public sealed class TempDirectory : IDisposable
 
     public TempDirectory()
     {
-        Path = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(), "DiscCleaner.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path);
+        var raw = System.IO.Path.Combine(TempRoot, "DiscCleaner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(raw);
+        Path = raw;
     }
+
+    /// <summary>%TEMP% in canonical long-name form (it is often reported with 8.3 short names).</summary>
+    public static string TempRoot { get; } = PathResolver.ExpandShortNames(PathNormalizer.Normalize(System.IO.Path.GetTempPath()));
 
     public string Path { get; }
 

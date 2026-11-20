@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using DiscCleaner.Core.Config;
+using DiscCleaner.Core.Paths;
+using DiscCleaner.Core.Protection;
 using DiscCleaner.UI.Services;
 using DiscCleaner.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +32,13 @@ public partial class App : Application
             "Disc Cleaner started on {OS} (64-bit process: {Is64Bit}, elevated: {Elevated})",
             Environment.OSVersion, Environment.Is64BitProcess, elevation.IsElevated);
 
+        // Surface a corrupt or partly invalid settings file early (details are logged by the store).
+        var settings = _services.GetRequiredService<SettingsStore>().Load();
+        if (settings.WasReset || settings.Issues.Count > 0)
+        {
+            Log.Warning("Settings loaded with {IssueCount} issue(s); reset: {WasReset}", settings.Issues.Count, settings.WasReset);
+        }
+
         var window = _services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
@@ -49,6 +58,11 @@ public partial class App : Application
 
         services.AddLogging(builder => builder.ClearProviders().AddSerilog(dispose: false));
         services.AddSingleton(paths);
+
+        // Core
+        services.AddSingleton(sp => SystemPaths.Detect(sp.GetRequiredService<AppPaths>()));
+        services.AddSingleton<ProtectionGuard>();
+        services.AddSingleton<SettingsStore>();
 
         services.AddSingleton<IElevationService, ElevationService>();
         services.AddSingleton<INavigationService, NavigationService>();

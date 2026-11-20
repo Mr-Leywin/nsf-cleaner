@@ -12,7 +12,7 @@ public class TempDirectoryTests
         using var temp = new TempDirectory();
 
         Assert.True(Directory.Exists(temp.Path));
-        Assert.StartsWith(Path.GetTempPath(), temp.Path, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith(TempDirectory.TempRoot + Path.DirectorySeparatorChar, temp.Path, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
