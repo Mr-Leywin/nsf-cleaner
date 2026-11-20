@@ -1,0 +1,30 @@
+<Application x:Class="DiscCleaner.UI.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:DiscCleaner.UI.ViewModels"
+             xmlns:views="clr-namespace:DiscCleaner.UI.Views"
+             xmlns:conv="clr-namespace:DiscCleaner.UI.Converters"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/PureBlack.xaml" />
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Keeps system-drawn fillers (e.g. the corner between two scrollbars) dark. -->
+            <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FF0D0D0D" />
+
+            <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
+            <conv:RiskLevelToBrushConverter x:Key="RiskTintBrush" Suffix=".Tint" />
+
+            <!-- Page view-model → view mapping. The most specific type wins. -->
+            <DataTemplate DataType="{x:Type vm:PageViewModel}">
+                <views:PlaceholderPage />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+                <views:DashboardView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

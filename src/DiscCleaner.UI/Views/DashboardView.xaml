@@ -1,0 +1,54 @@
+<UserControl x:Class="DiscCleaner.UI.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DiscCleaner.UI.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}">
+
+    <ScrollViewer Focusable="False"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,28" Text="{Binding Description}" />
+
+            <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,12" Text="Risk seviyeleri" />
+
+            <ItemsControl Margin="0,0,-12,0" Focusable="False" ItemsSource="{Binding RiskLevels}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:RiskLevelInfo}">
+                        <Border Style="{StaticResource Card}" Margin="0,0,12,12">
+                            <StackPanel>
+                                <Border HorizontalAlignment="Left" CornerRadius="10" Padding="10,3" BorderThickness="1"
+                                        Background="{Binding Level, Converter={StaticResource RiskTintBrush}}"
+                                        BorderBrush="{Binding Level, Converter={StaticResource RiskBrush}}">
+                                    <TextBlock FontSize="11" FontWeight="Bold"
+                                               Foreground="{Binding Level, Converter={StaticResource RiskBrush}}"
+                                               Text="{Binding Badge}" />
+                                </Border>
+                                <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,14,0,4" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Description}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Style="{StaticResource Card}" Margin="0,4,0,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" Margin="0,0,12,0"
+                               Foreground="{StaticResource Brush.Accent}" Text="&#xE946;" />
+                    <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                               Text="{Binding UnderConstructionNote}" />
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

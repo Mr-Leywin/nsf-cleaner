@@ -1,0 +1,18 @@
+<Project>
+  <!-- Settings shared by every project in the solution. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Null-safety matters in code that decides what gets deleted. -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+    <!-- Only ship neutral/English satellite resources from NuGet packages. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <Product>Disc Cleaner</Product>
+    <Company>Disc Cleaner contributors</Company>
+    <Copyright>Copyright (c) 2026 Disc Cleaner contributors</Copyright>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
