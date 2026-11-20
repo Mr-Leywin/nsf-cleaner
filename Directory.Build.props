@@ -11,8 +11,9 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
 
     <Product>Disc Cleaner</Product>
-    <Company>Disc Cleaner contributors</Company>
-    <Copyright>Copyright (c) 2026 Disc Cleaner contributors</Copyright>
+    <Authors>Osman Barış MEDİNE (Mr Leywin)</Authors>
+    <Company>Osman Barış MEDİNE (Mr Leywin)</Company>
+    <Copyright>Copyright (c) 2026 Osman Barış MEDİNE (Mr Leywin)</Copyright>
     <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

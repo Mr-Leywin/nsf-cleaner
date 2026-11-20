@@ -16,4 +16,4 @@ dotnet run --project src/DiscCleaner.UI
 
 ## Lisans
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Osman Barış MEDİNE (Mr Leywin)
