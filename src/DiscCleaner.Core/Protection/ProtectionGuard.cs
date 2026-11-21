@@ -174,10 +174,17 @@ public sealed class ProtectionGuard
             return new ProtectionVerdict(ProtectionReason.ProtectedLinkTarget, expanded, resolved.FinalPath);
         }
 
-        // Deleting a link removes only the link, so its target's contents are irrelevant.
-        if (resolved.IsDirectory && !resolved.IsReparsePoint)
+        // Deleting a link removes only the link, so its target's contents are irrelevant. Reparse
+        // folders that are not links (OneDrive and other cloud folders) go with their contents.
+        if (resolved.IsDirectory)
         {
-            var contents = EvaluateContents(expanded, cancellationToken);
+            var isLink = resolved.IsReparsePoint ? PathResolver.IsLink(expanded, isDirectory: true) : false;
+            if (isLink is null)
+            {
+                return Deny(ProtectionReason.UnresolvablePath, expanded);
+            }
+
+            var contents = isLink.Value ? ProtectionVerdict.Allowed(expanded) : EvaluateContents(expanded, cancellationToken);
             if (contents.IsProtected)
             {
                 return contents;
@@ -383,23 +390,35 @@ public sealed class ProtectionGuard
                         return new ProtectionVerdict(ProtectionReason.ContainsProtectedItem, directory, entryPath);
                     }
 
+                    var isDirectory = attributes.HasFlag(FileAttributes.Directory);
                     if (attributes.HasFlag(FileAttributes.ReparsePoint))
                     {
-                        var target = PathResolver.Resolve(entryPath);
-                        if (target.Status == ResolveStatus.Failed || target.FinalPath is null)
+                        var isLink = PathResolver.IsLink(entryPath, isDirectory);
+                        if (isLink is null)
                         {
                             return new ProtectionVerdict(ProtectionReason.UnresolvablePath, directory, entryPath);
                         }
 
-                        if (EvaluateCanonical(target.FinalPath).IsProtected)
+                        if (isLink.Value)
                         {
-                            return new ProtectionVerdict(ProtectionReason.ContainsProtectedItem, directory, entryPath);
+                            var target = PathResolver.Resolve(entryPath);
+                            if (target.Status == ResolveStatus.Failed || target.FinalPath is null)
+                            {
+                                return new ProtectionVerdict(ProtectionReason.UnresolvablePath, directory, entryPath);
+                            }
+
+                            if (EvaluateCanonical(target.FinalPath).IsProtected)
+                            {
+                                return new ProtectionVerdict(ProtectionReason.ContainsProtectedItem, directory, entryPath);
+                            }
+
+                            continue; // never descend into a link
                         }
 
-                        continue; // never descend into a link
+                        // Not a link (cloud folder or placeholder): inspected like any other entry.
                     }
 
-                    if (attributes.HasFlag(FileAttributes.Directory))
+                    if (isDirectory)
                     {
                         pending.Push(entryPath);
                     }

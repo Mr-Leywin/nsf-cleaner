@@ -151,6 +151,37 @@ public sealed class ExclusionEvaluator
         Match(path, isDirectory)?.Mode == ExclusionMode.SkipScan;
 
     /// <summary>
+    /// True when a "skip scanning" folder/file rule covers this folder and everything below
+    /// it, so a scanner need not open it. A rule with carve-outs still lets the scanner
+    /// descend towards them (files on the way are filtered with <see cref="ShouldSkipScanning"/>).
+    /// The Git rule is not considered: scanners recognise repositories while traversing.
+    /// </summary>
+    public bool ShouldSkipScanningSubtree(string directoryPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(directoryPath);
+
+        foreach (var folder in _folders)
+        {
+            if (folder.Rule.Mode == ExclusionMode.SkipScan
+                && IsSameOrUnder(directoryPath, folder.Path)
+                && !MayLeadToAllowedSubpath(directoryPath, folder))
+            {
+                return true;
+            }
+        }
+
+        foreach (var file in _files)
+        {
+            if (file.Rule.Mode == ExclusionMode.SkipScan && AreEqual(directoryPath, file.Path))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The exclusion that forbids deleting this item, or <c>null</c>. For a folder this also
     /// covers excluded folders/files somewhere inside it.
     /// </summary>
@@ -198,6 +229,33 @@ public sealed class ExclusionEvaluator
 
             var matches = true;
             for (var i = 0; i < pattern.Length && matches; i++)
+            {
+                matches = pattern[i] == "*" || string.Equals(pattern[i], relative[i], StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (matches)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Is this folder inside a carve-out, or could one lie below it?</summary>
+    private static bool MayLeadToAllowedSubpath(string directoryPath, CompiledPathRule rule)
+    {
+        if (rule.AllowedSubpaths.Length == 0)
+        {
+            return false;
+        }
+
+        var relative = PathComparison.RelativeSegments(directoryPath, rule.Path);
+        foreach (var pattern in rule.AllowedSubpaths)
+        {
+            var count = Math.Min(pattern.Length, relative.Length);
+            var matches = true;
+            for (var i = 0; i < count && matches; i++)
             {
                 matches = pattern[i] == "*" || string.Equals(pattern[i], relative[i], StringComparison.OrdinalIgnoreCase);
             }

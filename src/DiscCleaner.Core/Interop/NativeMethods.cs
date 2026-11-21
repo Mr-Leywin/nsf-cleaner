@@ -42,4 +42,53 @@ internal static class NativeMethods
         uint dwFlags,
         IntPtr hToken,
         out IntPtr ppszPath);
+
+    // ----- Storage device queries (no administrator rights needed) -----
+
+    internal const uint FileShareReadWrite = 0x1 | 0x2;
+    internal const uint IoctlStorageQueryProperty = 0x002D_1400;
+    internal const int StorageDeviceProperty = 0;
+    internal const int StorageDeviceSeekPenaltyProperty = 7;
+    internal const int PropertyStandardQuery = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct StoragePropertyQuery
+    {
+        public int PropertyId;
+        public int QueryType;
+        public byte AdditionalParameters;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DeviceSeekPenaltyDescriptor
+    {
+        public uint Version;
+        public uint Size;
+        [MarshalAs(UnmanagedType.U1)]
+        public bool IncursSeekPenalty;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DeviceIoControl(
+        SafeFileHandle hDevice,
+        uint dwIoControlCode,
+        ref StoragePropertyQuery lpInBuffer,
+        int nInBufferSize,
+        out DeviceSeekPenaltyDescriptor lpOutBuffer,
+        int nOutBufferSize,
+        out int lpBytesReturned,
+        IntPtr lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DeviceIoControl(
+        SafeFileHandle hDevice,
+        uint dwIoControlCode,
+        ref StoragePropertyQuery lpInBuffer,
+        int nInBufferSize,
+        [Out] byte[] lpOutBuffer,
+        int nOutBufferSize,
+        out int lpBytesReturned,
+        IntPtr lpOverlapped);
 }

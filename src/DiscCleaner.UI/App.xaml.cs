@@ -2,8 +2,10 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using DiscCleaner.Core.Config;
+using DiscCleaner.Core.Drives;
 using DiscCleaner.Core.Paths;
 using DiscCleaner.Core.Protection;
+using DiscCleaner.Core.Scanning;
 using DiscCleaner.UI.Services;
 using DiscCleaner.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,6 +65,8 @@ public partial class App : Application
         services.AddSingleton(sp => SystemPaths.Detect(sp.GetRequiredService<AppPaths>()));
         services.AddSingleton<ProtectionGuard>();
         services.AddSingleton<SettingsStore>();
+        services.AddSingleton<DriveDetector>();
+        services.AddSingleton<ScanEngine>();
 
         services.AddSingleton<IElevationService, ElevationService>();
         services.AddSingleton<INavigationService, NavigationService>();

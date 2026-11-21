@@ -113,6 +113,25 @@ internal static class PathResolver
             : new ResolvedPath(ResolveStatus.Failed, null, attributes, error);
     }
 
+    /// <summary>
+    /// Is this reparse point a link (junction, symbolic link, volume mount point)? Cloud
+    /// folders (OneDrive), deduplicated files and other non-link reparse points are not:
+    /// they hold their own contents. <c>null</c> when the reparse data cannot be read.
+    /// </summary>
+    public static bool? IsLink(string normalizedPath, bool isDirectory)
+    {
+        try
+        {
+            var extended = ToExtendedPath(normalizedPath);
+            FileSystemInfo info = isDirectory ? new DirectoryInfo(extended) : new FileInfo(extended);
+            return info.LinkTarget is not null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static ResolvedPath ResolveMissing(string normalizedPath)
     {
         var parent = Path.GetDirectoryName(normalizedPath);
