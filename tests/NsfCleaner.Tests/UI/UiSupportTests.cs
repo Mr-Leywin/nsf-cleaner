@@ -1,3 +1,4 @@
+using System.Reflection;
 using NsfCleaner.UI.Helpers;
 using NsfCleaner.UI.Services;
 
@@ -42,6 +43,18 @@ public class UiSupportTests
         Assert.Equal("Kişisel klasörler", new NsfCleaner.UI.ViewModels.Exclusions.RuleGroupHeader("Kişisel klasörler", "x").ToString());
         Assert.Equal("Boşalan alan: 3 GB", new NsfCleaner.UI.ViewModels.Dialogs.ReportTile("Boşalan alan", "3 GB", "", default).ToString());
         Assert.Equal("SEVİYE 1 Güvenli", NsfCleaner.UI.ViewModels.RiskLevelInfo.All[0].ToString());
+    }
+
+    [Fact]
+    public void The_exe_carries_the_product_name_and_the_license_holder()
+    {
+        var assembly = typeof(NsfCleaner.UI.MainWindow).Assembly;
+
+        Assert.Equal("NSFCleaner", assembly.GetName().Name);
+        Assert.Equal("NSF Cleaner", assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);
+        Assert.Equal("NSF Cleaner", assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title);
+        Assert.Equal("Copyright (c) 2026 Osman Barış MEDİNE (Mr Leywin)", assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright);
+        Assert.StartsWith("1.0.0", assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
     }
 
     [Fact]

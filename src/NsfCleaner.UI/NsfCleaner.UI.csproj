@@ -5,7 +5,29 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>NsfCleaner.UI</RootNamespace>
     <AssemblyName>NSFCleaner</AssemblyName>
+    <!-- "File description" in Explorer, and the name Task Manager shows. -->
+    <AssemblyTitle>NSF Cleaner</AssemblyTitle>
+    <Description>Windows için disk analiz ve temizlik uygulaması</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Also shown in the title bar and taskbar (WPF falls back to the exe's icon). -->
+    <ApplicationIcon>Assets\NSFCleaner.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!--
+    Release package: one portable NSFCleaner.exe for 64-bit Windows 10/11 that needs no .NET install.
+      dotnet publish src/NsfCleaner.UI -c Release -r win-x64 -o artifacts/publish
+    (scripts/publish.ps1 runs this and prints the size and SHA-256.) Plain builds and tests are unaffected:
+    these settings only apply when a runtime identifier is given.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- WPF's native DLLs (wpfgfx, PresentationNative, D3DCompiler, ...) go inside the exe as well;
+         .NET unpacks them to %TEMP%\.net\NSFCleaner on first start. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Precompiled code: faster start, no JIT pause when a page opens for the first time. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>

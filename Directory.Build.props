@@ -9,11 +9,20 @@
     <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
     <!-- Only ship neutral/English satellite resources from NuGet packages. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Release: symbols inside each dll, so logged stack traces keep line numbers and the
+         published exe has no .pdb files beside it. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
+    <!-- Release: source paths in those symbols (and so in stack traces) start at the repository root
+         ("/_/src/...") instead of the build machine's folder, so no local path or user name ships. -->
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <!-- Plain "1.0.0" without the commit id: the exe then depends only on the sources, so rewriting
+         commit metadata (author e-mail) or renaming the folder does not change the release file. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <Product>NSF Cleaner</Product>
     <Authors>Osman Barış MEDİNE (Mr Leywin)</Authors>
     <Company>Osman Barış MEDİNE (Mr Leywin)</Company>
     <Copyright>Copyright (c) 2026 Osman Barış MEDİNE (Mr Leywin)</Copyright>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 </Project>

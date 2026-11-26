@@ -1,19 +1,205 @@
 # NSF Cleaner
 
-Windows 10/11 için disk analiz ve temizlik uygulaması (C# · .NET 10 · WPF).
-NightShift (NSF) ürün ailesinin bir parçasıdır; kardeş uygulaması **NSF Shield**.
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)
 
-> ⚠️ **Geliştirme aşamasında.** Henüz günlük kullanıma hazır değil. Ayrıntılı kullanım kılavuzu ilk sürümle birlikte eklenecek.
+**NSF Cleaner**, diskinde neyin yer kapladığını gösteren ve yalnızca güvenle silinebilecek dosyaları
+temizlemene yardım eden, kurulum gerektirmeyen bir Windows uygulamasıdır. NightShift (NSF) ürün
+ailesinin bir parçasıdır; kardeş uygulaması **NSF Shield**'dır.
+
+NSF Cleaner hiçbir şeyi kendiliğinden silmez. Tarama yalnızca okur; bulunanlar risk seviyesine göre
+sıralanır, neyin silineceğine sen karar verirsin. Silinenler varsayılan olarak Geri Dönüşüm Kutusu'na
+gider.
+
+## İçindekiler
+
+- [Ne yapar?](#ne-yapar)
+- [Kurulumsuz kullanım](#kurulumsuz-kullanım)
+- [Windows SmartScreen uyarısı](#windows-smartscreen-uyarısı)
+- [Kullanım](#kullanım)
+- [4 katmanlı risk sistemi](#4-katmanlı-risk-sistemi)
+- [Güvenlik garantileri](#güvenlik-garantileri)
+- [Gizlilik ve dosyaların yeri](#gizlilik-ve-dosyaların-yeri)
+- [Kaynaktan derleme](#kaynaktan-derleme)
+- [Lisans](#lisans)
+
+## Ne yapar?
+
+- **Ana Ekran:** Disklerinin doluluğu, Geri Dönüşüm Kutusu'nun boyutu ve tek tıkla tarama.
+- **Sonuçlar:** Temizlenebilecek her şey, 4 risk seviyesinde ve kategorilere ayrılmış hâlde. Her
+  önerinin neden yapıldığı yazar. Silmeden önce **simülasyonla** tam olarak ne olacağını görebilirsin.
+- **Kopya dosyalar:** İçeriği bayt bayt aynı dosyaları (SHA-256 ile doğrulanmış) bulur. Hangi
+  kopyanın kalacağını sen seçersin; her gruptan en az bir kopya her zaman kalır.
+- **Disk Analizi:** Klasör ağacı büyükten küçüğe. Her klasörün boyutu, yüzdesi ve dosya sayısı.
+- **İstisnalar:** Dokunulmasını istemediğin klasörleri, dosyaları ve uzantıları ekle (sürükle-bırak
+  dahil). Her kural için "taramadan tamamen atla" ya da "yalnızca silmeye karşı kilitle".
+- **Geçmiş:** Yapılan her temizliğin kaydı. Ne silindi, ne atlandı ve neden.
+- **Ayarlar:** Eşikler (büyük dosya boyutu, "eski" sayılma süresi vb.) ve varsayılan silme yöntemi.
+
+## Kurulumsuz kullanım
+
+1. [Releases](../../releases/latest) sayfasından `NSFCleaner.exe` dosyasını indir.
+2. İstediğin bir klasöre koy (Masaüstü, Belgeler, USB bellek…) ve çift tıkla.
+
+Kurulum yok, .NET yüklemen de gerekmez: gereken her şey bu tek dosyanın içindedir.
+
+- **Gereksinim:** Windows 10 veya Windows 11, 64 bit (x64)
+- **Boyut:** yaklaşık 65 MB
+
+**İndirdiğin dosyayı doğrulamak istersen** PowerShell'de çalıştır ve çıkan değeri Releases
+sayfasındaki SHA-256 değeriyle karşılaştır:
+
+```powershell
+Get-FileHash .\NSFCleaner.exe -Algorithm SHA256
+```
+
+**Yönetici yetkisi:** Uygulama standart kullanıcı olarak açılır ve çoğu iş için bu yeterlidir.
+`C:\Windows\Temp` gibi bazı sistem konumlarını taramak ve temizlemek için kenar çubuğundaki
+**Yönetici olarak başlat…** düğmesini kullan (Windows izin ister). Yönetici modunda Windows,
+Gezgin'den uygulamaya sürükle-bırakmayı engeller; o modda istisnaları **Klasör seç / Dosya seç**
+düğmeleriyle ekle.
+
+## Windows SmartScreen uyarısı
+
+İlk açılışta mavi bir **"Windows kişisel bilgisayarınızı korudu"** penceresi çıkabilir. Bunun nedeni
+uygulamada **dijital imza olmaması**dır. Kod imzalama sertifikası ücretli bir hizmettir ve bu hobi
+amaçlı, açık kaynaklı bir projedir. SmartScreen, henüz az kişinin indirdiği imzasız her uygulama için
+bu uyarıyı gösterir. Bu bir virüs bulgusu değildir.
+
+Devam etmek için:
+
+1. **Ek bilgi** bağlantısına tıkla.
+2. Yayımcının "Bilinmeyen yayımcı" olduğunu gör ve **Yine de çalıştır**'a bas.
+
+Bu yalnızca ilk açılışta sorulur. Güvenmek için:
+
+- Dosyayı **yalnızca bu deponun Releases sayfasından** indir.
+- SHA-256 özetini yukarıdaki komutla karşılaştır.
+- İstersen uygulamayı [kaynaktan kendin derle](#kaynaktan-derleme); kodun tamamı bu depodadır.
+
+> Windows 11'de **Akıllı Uygulama Denetimi** (Smart App Control) açıksa, Windows imzasız
+> uygulamaları "Yine de çalıştır" seçeneği sunmadan engelleyebilir. Bu durumda uygulamayı
+> kaynaktan derleyerek kullanabilirsin.
+
+## Kullanım
+
+1. **Ana Ekran**'da taranacak diskleri seç ve tarama düğmesine bas (örneğin **C: diskini tara**).
+   İstersen **Klasör tara** ile tek bir klasörü de tarayabilirsin. Tarama yalnızca okur.
+   İstediğin an duraklatabilir ya da iptal edebilirsin.
+2. **Sonuçlar** sayfasında önerileri incele. Seviye 1 ve 2 öneriler hazır seçili gelir; Seviye 3
+   önerileri tek tek seçersin. Bir öğeye sağ tıklayıp konumunu açabilir, yolunu kopyalayabilir
+   veya istisnalara ekleyebilirsin.
+3. **Simülasyon**'a bas. Hiçbir şey silinmeden neyin silineceği, neyin hangi nedenle atlanacağı
+   listelenir.
+4. **Temizle**'ye bas. Seçilenler Geri Dönüşüm Kutusu'na taşınır. Bir yanlışlık olursa oradan
+   geri alabilirsin.
+5. Yaptığın her temizliğin kaydını **Geçmiş** sayfasında bulabilirsin.
+
+**Örnek hız:** İki NVMe SSD'de 1,57 milyon dosya (1,33 TB) taranıp analiz edildi. İlk seferde
+yaklaşık 65 saniye, Windows'un disk önbelleği sıcakken yaklaşık 27 saniye sürdü; uygulama bu
+sırada en fazla 460 MB bellek kullandı. HDD'lerde tarama daha uzun sürer.
+
+## 4 katmanlı risk sistemi
+
+| Seviye | Ne bulur? | Varsayılan |
+| --- | --- | --- |
+| **1 · Güvenli** | 1 günden eski geçici dosyalar, Windows Update artıkları, Teslim İyileştirme önbelleği, Prefetch, küçük resim önbelleği, çökme dökümleri ve hata raporları, eski günlük dosyaları, Geri Dönüşüm Kutusu, bozuk kısayollar, boş klasörler | Seçili (boş klasörler hariç). Geri Dönüşüm Kutusu'nu boşaltmak kalıcıdır ve her zaman ayrıca onay ister |
+| **2 · Önbellek** | Tarayıcı önbellekleri (şifreler, çerezler ve yer imleri hariç), ekran kartı gölgelendirici önbellekleri, Discord/Spotify/Steam gibi uygulama önbellekleri, npm/NuGet/pip gibi paket önbellekleri, IDE önbellekleri, eski projelerin derleme çıktıları | Seçili (silinince yeniden oluşturulur) |
+| **3 · İnceleme gerekli** | Büyük dosyalar, eski indirmeler, kopya dosyalar, uzun süredir açılmamış dosyalar, kaldırılmış uygulamalardan kalmış olabilecek klasörler | **Seçili değil:** tek tek bakıp sen karar verirsin |
+| **4 · Korumalı** | Windows ve sistem dosyaları, kurulu programlar, sürücü kökleri, kurulum önbelleği ve benzeri kritik konumlar | **Hiçbir koşulda silinemez** |
+
+## Güvenlik garantileri
+
+- **Geri Dönüşüm Kutusu varsayılandır.** Kalıcı silme (Geri Dönüşüm Kutusu'nu boşaltmak dahil)
+  ayrı ve belirgin bir onay ister. Ayarlar'daki "Seviye 1–2 önbelleklerini doğrudan sil" seçeneği varsayılan olarak
+  kapalıdır.
+- **Şüphede koru (fail-closed).** Bir yolun gerçekte nereyi gösterdiği doğrulanamıyorsa, bir bağlantı
+  (junction/symlink) korunan bir yere çıkıyorsa ya da bir klasörün içinde korunan bir öğe varsa, o öğe
+  korunur ve silinmez. Ağ konumları ve sürücü kökleri hiç silinmez.
+- **Silmeden hemen önce yeniden denetim.** Her öğe silinmeden hemen önce yeniden denetlenir. Koruma
+  kuralları ve güncel istisnalar yeniden uygulanır; incelenmesi gereken dosyalarda taramadan bu yana
+  değişip değişmediğine bakılır. Durumu değişen öğe atlanır ve nedeni raporlanır.
+- **Son kopya kilidi.** Kopya dosya gruplarından en az bir kopya her zaman kalır; bir grubun tüm
+  kopyalarını silmek mümkün değildir.
+- **Kilitli kişisel klasörler.** Masaüstü, Belgeler, Resimler, Videolar ve Müzik varsayılan olarak
+  silmeye karşı kilitlidir. Kilitli olanlar ayrıca şunlar:
+  - oyun kayıtları (Kayıtlı Oyunlar, My Games, Minecraft dünyaları ve modları, Unity oyun kayıtları),
+  - tarayıcı profilleri (Chrome, Edge, Brave, Opera, Firefox),
+  - Git depoları,
+  - proje dosyaları (`.blend`, `.unity`, `.cs`, `.java`, `.py`, `.psd`).
+
+  Taranırlar ve Disk Analizi'nde görünürler, ama silinmezler. Bir öğenin kilidini sağ tıkla
+  kaldırabilirsin. Bu yalnızca o öğe ve o temizlik için geçerlidir, kalıcı olarak kaydedilmez.
+- **Açık uygulama uyarısı.** Temizlenecek önbelleği kullanan bir tarayıcı, Discord gibi bir uygulama
+  açıksa temizlikten önce uyarılırsın. Kullanımdaki dosyalara dokunulmaz; raporda ayrıca gösterilir.
+- **Denetim kaydı.** Her temizlik, her öğenin sonucuyla birlikte kaydedilir. Kayıt yazılamıyorsa hiçbir
+  şey silinmez.
+
+> NSF Cleaner dikkatle tasarlandı ve kapsamlı biçimde test edildi. Yine de MIT lisansı gereği
+> "olduğu gibi" sunulur. Önemli verilerinin yedeğini tut ve Seviye 3 önerilerini silmeden önce incele.
+
+## Gizlilik ve dosyaların yeri
+
+NSF Cleaner internete bağlanmaz, hiçbir veri göndermez ve kayıt defterine yazmaz. Bütün verisi
+kendi klasöründedir:
+
+| Konum | İçerik |
+| --- | --- |
+| `%LOCALAPPDATA%\NSF Cleaner\settings.json` | Ayarlar ve istisnalar |
+| `%LOCALAPPDATA%\NSF Cleaner\logs\` | Uygulama günlükleri (son 14 gün) |
+| `%LOCALAPPDATA%\NSF Cleaner\history\` | Temizlik kayıtları (Geçmiş sayfası) |
+| `%TEMP%\.net\NSFCleaner\` | .NET'in ilk açılışta exe'den çıkardığı yardımcı dosyalar |
+
+**Kaldırmak için** `NSFCleaner.exe`'yi ve yukarıdaki iki klasörü (`%LOCALAPPDATA%\NSF Cleaner` ve
+`%TEMP%\.net\NSFCleaner`) silmen yeterlidir.
 
 ## Kaynaktan derleme
 
-Gereksinim: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+Gereksinimler: Windows 10/11 ve [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Depo kökünde:
 
 ```powershell
 dotnet build
+```
+
+```powershell
 dotnet test
+```
+
+```powershell
 dotnet run --project src/NsfCleaner.UI
 ```
+
+Testler yalnızca `%TEMP%` altında oluşturulan geçici klasörlerde çalışır; gerçek dosyalarına,
+ayarlarına ve Geri Dönüşüm Kutusu'na dokunmaz. Gerçek sistemle çalışan üç test bu yüzden yalnızca
+elle başlatılır (`--explicit only`):
+
+- salt okunur disk raporu,
+- tarama hızı ölçümü,
+- Geri Dönüşüm Kutusu entegrasyonu.
+
+**Taşınabilir tek dosya exe** (`artifacts/publish/NSFCleaner.exe`). Betik exe'nin yanına bir
+`.sha256` dosyası yazar, boyutu ve özeti ekrana basar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/publish.ps1
+```
+
+Betik şu komutu çalıştırır:
+
+```powershell
+dotnet publish src/NsfCleaner.UI -c Release -r win-x64 -o artifacts/publish
+```
+
+Proje yapısı:
+
+| Klasör | İçerik |
+| --- | --- |
+| `src/NsfCleaner.Core` | Tarama, sınıflandırma, koruma kuralları ve silme motoru (arayüzden bağımsız) |
+| `src/NsfCleaner.UI` | WPF arayüzü (MVVM) |
+| `tests/NsfCleaner.Tests` | xUnit v3 testleri |
+| `scripts/publish.ps1` | Yayın için tek dosya exe üretimi |
 
 ## Lisans
 
