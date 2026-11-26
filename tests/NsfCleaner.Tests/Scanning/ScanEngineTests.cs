@@ -503,7 +503,8 @@ public class ScanEngineTests
 
     /// <summary>
     /// Opt-in speed measurement on a real folder or volume (read-only). Set
-    /// NSFCLEANER_BENCH_ROOT, then run:
+    /// NSFCLEANER_BENCH_ROOT (optionally NSFCLEANER_BENCH_WORKERS, and NSFCLEANER_BENCH_OUTPUT
+    /// to append the summary to a file), then run:
     /// dotnet test --project tests/NsfCleaner.Tests --filter-method "*Benchmark*" --explicit only
     /// </summary>
     [Fact(Explicit = true)]
@@ -511,15 +512,29 @@ public class ScanEngineTests
     {
         var root = Environment.GetEnvironmentVariable("NSFCLEANER_BENCH_ROOT");
         Assert.SkipWhen(string.IsNullOrWhiteSpace(root), "NSFCLEANER_BENCH_ROOT is not set.");
+        int? workers = int.TryParse(Environment.GetEnvironmentVariable("NSFCLEANER_BENCH_WORKERS"), out var w) ? w : null;
 
-        using var session = CreateEngine().Start(new ScanRequest { Roots = [root!] }, cancellationToken: Ct);
+        var heapBefore = GC.GetTotalMemory(forceFullCollection: true);
+        using var session = CreateEngine().Start(new ScanRequest { Roots = [root!], MaxDegreeOfParallelismPerVolume = workers }, cancellationToken: Ct);
         var result = await session.Completion.WaitAsync(TimeSpan.FromHours(1), Ct);
+        var treeBytes = GC.GetTotalMemory(forceFullCollection: true) - heapBefore;
+        GC.KeepAlive(result);
 
         var drive = result.Roots[0].Drive;
-        TestContext.Current.TestOutputHelper?.WriteLine(
-            $"{root}: {result.FileCount:N0} files, {result.FolderCount:N0} folders, {result.TotalBytes / 1e9:N2} GB, " +
-            $"{result.ErrorCount:N0} errors in {result.Duration.TotalSeconds:N1} s " +
-            $"({drive?.MediaKind}, {drive?.BusKind}, {drive?.Model})");
+        var errorKinds = string.Join(", ", result.Errors.GroupBy(e => e.Kind).Select(g => $"{g.Key} {g.Count():N0}"));
+        var summary =
+            $"{DateTime.Now:yyyy-MM-dd HH:mm} {root} | workers {workers?.ToString() ?? "auto"} | " +
+            $"{result.FileCount:N0} files, {result.FolderCount:N0} folders, {result.TotalBytes / 1e9:N2} GB " +
+            $"(volume used {drive?.UsedBytes / 1e9:N2} GB) | {result.Duration.TotalSeconds:N1} s, " +
+            $"{result.FileCount / Math.Max(0.001, result.Duration.TotalSeconds):N0} files/s | " +
+            $"tree {treeBytes / 1e6:N0} MB, peak working set {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 / 1e6:N0} MB | " +
+            $"{result.ErrorCount:N0} errors ({errorKinds}) | {drive?.MediaKind}, {drive?.BusKind}, {drive?.Model}";
+
+        TestContext.Current.TestOutputHelper?.WriteLine(summary);
+        if (Environment.GetEnvironmentVariable("NSFCLEANER_BENCH_OUTPUT") is { Length: > 0 } output)
+        {
+            File.AppendAllText(output, summary + Environment.NewLine);
+        }
     }
 
     private static ScanEngine CreateEngine(SystemPaths? paths = null) =>

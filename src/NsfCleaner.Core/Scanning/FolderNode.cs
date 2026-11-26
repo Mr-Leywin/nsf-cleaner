@@ -69,6 +69,12 @@ public sealed class FolderNode
     /// <summary>Number of files directly in this folder.</summary>
     public int OwnFileCount { get; internal set; }
 
+    /// <summary>Latest last-write time of the files directly in this folder (default when none).</summary>
+    public DateTime OwnLatestFileWriteUtc { get; internal set; }
+
+    /// <summary>Latest last-write time of any file below this folder: when its contents last changed.</summary>
+    public DateTime LatestFileWriteUtc { get; private set; }
+
     /// <summary>Size on disk of everything below this folder.</summary>
     public long TotalSize { get; private set; }
 
@@ -185,12 +191,19 @@ public sealed class FolderNode
         {
             var node = order[i];
             long size = node.OwnSize, files = node.OwnFileCount, folders = node._children.Length;
+            var latest = node.OwnLatestFileWriteUtc;
             foreach (var child in node._children)
             {
                 size += child.TotalSize;
                 files += child.TotalFileCount;
                 folders += child.TotalFolderCount;
+                if (child.LatestFileWriteUtc > latest)
+                {
+                    latest = child.LatestFileWriteUtc;
+                }
             }
+
+            node.LatestFileWriteUtc = latest;
 
             node.TotalSize = size;
             node.TotalFileCount = files;

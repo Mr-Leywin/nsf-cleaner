@@ -20,6 +20,7 @@ internal static class SettingsValidator
             LargeFileThresholdMb = Clamp(scan.LargeFileThresholdMb, 1, 1_048_576, "scan.largeFileThresholdMb", issues),
             OldDownloadAgeDays = Clamp(scan.OldDownloadAgeDays, 1, 3650, "scan.oldDownloadAgeDays", issues),
             StaleFileAgeDays = Clamp(scan.StaleFileAgeDays, 1, 3650, "scan.staleFileAgeDays", issues),
+            StaleFileMinSizeMb = Clamp(scan.StaleFileMinSizeMb, 1, 1_048_576, "scan.staleFileMinSizeMb", issues),
             OldLogAgeDays = Clamp(scan.OldLogAgeDays, 1, 3650, "scan.oldLogAgeDays", issues),
             InactiveProjectAgeDays = Clamp(scan.InactiveProjectAgeDays, 1, 3650, "scan.inactiveProjectAgeDays", issues),
             DuplicateMinSizeKb = Clamp(scan.DuplicateMinSizeKb, 1, 10_485_760, "scan.duplicateMinSizeKb", issues),

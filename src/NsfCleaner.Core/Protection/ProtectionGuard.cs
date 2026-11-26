@@ -136,6 +136,28 @@ public sealed class ProtectionGuard
             : new ProtectionVerdict(ProtectionReason.InvalidPath, null);
 
     /// <summary>
+    /// Lexical check for the items inside a folder whose contents are cleaned while the folder
+    /// itself stays (Temp, caches, Prefetch...). The folder may be protected itself — Temp is —
+    /// while its contents are not. Each item is still checked before it is deleted.
+    /// </summary>
+    public ProtectionVerdict EvaluateContentsOf(string folder)
+    {
+        if (!PathNormalizer.TryNormalize(folder, out var normalized, out _))
+        {
+            return new ProtectionVerdict(ProtectionReason.InvalidPath, null);
+        }
+
+        if (Path.GetPathRoot(normalized)?.Length == normalized.Length)
+        {
+            return Deny(ProtectionReason.VolumeRoot, normalized);
+        }
+
+        // A neutral child name (no extension) stands for "any item in this folder".
+        var verdict = EvaluateCanonical(Path.Join(normalized, "_"));
+        return verdict with { CanonicalPath = normalized };
+    }
+
+    /// <summary>
     /// Thorough check to run immediately before deleting. Expands 8.3 names, follows
     /// junctions and symbolic links (on the path and, for folders, anywhere inside) and
     /// fails closed. A cleaner must delete <see cref="ProtectionVerdict.CanonicalPath"/>.

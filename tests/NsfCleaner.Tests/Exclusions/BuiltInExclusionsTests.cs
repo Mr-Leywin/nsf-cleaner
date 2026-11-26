@@ -36,6 +36,11 @@ public sealed class BuiltInExclusionsTests : IDisposable
     [InlineData(@"Users\me\AppData\Roaming\.minecraft\mods\cool-mod.jar", true)]
     [InlineData(@"Users\me\AppData\Roaming\.minecraft\logs\latest.log", false)]
     [InlineData(@"Users\me\AppData\LocalLow\Studio\Game\save.json", true)]
+    // GPU shader caches inside LocalLow stay cleanable (the rest of the NVIDIA folder does not).
+    [InlineData(@"Users\me\AppData\LocalLow\NVIDIA\PerDriverVersion\DXCache\shader.bin", false)]
+    [InlineData(@"Users\me\AppData\LocalLow\NVIDIA\PerDriverVersion\GLCache\abc\shader.bin", false)]
+    [InlineData(@"Users\me\AppData\LocalLow\Intel\ShaderCache\x.bin", false)]
+    [InlineData(@"Users\me\AppData\LocalLow\NVIDIA\settings.ini", true)]
     // Browser profile data is locked, browser caches are not.
     [InlineData(@"Users\me\AppData\Local\Google\Chrome\User Data\Default\Login Data", true)]
     [InlineData(@"Users\me\AppData\Local\Google\Chrome\User Data\Default\Bookmarks", true)]

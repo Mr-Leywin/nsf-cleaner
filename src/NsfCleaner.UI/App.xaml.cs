@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using NsfCleaner.Core.Cleanup;
 using NsfCleaner.Core.Config;
 using NsfCleaner.Core.Drives;
 using NsfCleaner.Core.Paths;
@@ -67,6 +68,10 @@ public partial class App : Application
         services.AddSingleton<SettingsStore>();
         services.AddSingleton<DriveDetector>();
         services.AddSingleton<ScanEngine>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IInstalledSoftwareCatalog, InstalledSoftwareCatalog>();
+        services.AddSingleton<IRecycleBinInfo, ShellRecycleBinInfo>();
+        services.AddSingleton<CleanupAnalyzer>();
 
         services.AddSingleton<IElevationService, ElevationService>();
         services.AddSingleton<INavigationService, NavigationService>();

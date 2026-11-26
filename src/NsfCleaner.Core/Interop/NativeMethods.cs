@@ -43,6 +43,40 @@ internal static class NativeMethods
         IntPtr hToken,
         out IntPtr ppszPath);
 
+    // ----- Reading file contents without side effects (duplicate detection) -----
+
+    internal const uint GenericRead = 0x8000_0000;
+    internal const uint FileWriteAttributes = 0x0100;
+    internal const uint FileFlagSequentialScan = 0x0800_0000;
+    internal const uint FileFlagOpenReparsePoint = 0x0020_0000;
+
+    /// <summary>
+    /// With <paramref name="lpLastAccessTime"/> = -1 (all bits set), reads through this handle
+    /// no longer update the file's last-access time.
+    /// </summary>
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetFileTime(SafeFileHandle hFile, IntPtr lpCreationTime, ref long lpLastAccessTime, IntPtr lpLastWriteTime);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetFileInformationByHandle(SafeFileHandle hFile, out ByHandleFileInformation lpFileInformation);
+
     // ----- Storage device queries (no administrator rights needed) -----
 
     internal const uint FileShareReadWrite = 0x1 | 0x2;

@@ -611,6 +611,7 @@ public sealed class ScanSession : IDisposable
         // 4. Files: summarised here, streamed to the observer.
         long ownSize = 0, batchBytes = 0;
         int ownFiles = 0, batchFiles = 0, processed = 0;
+        var latestWrite = default(DateTime);
         try
         {
             foreach (var entry in entries)
@@ -646,6 +647,11 @@ public sealed class ScanSession : IDisposable
 
                 _observer?.OnFile(in file);
                 ownSize += file.SizeOnDisk;
+                if (entry.LastWriteTimeUtc > latestWrite)
+                {
+                    latestWrite = entry.LastWriteTimeUtc;
+                }
+
                 batchBytes += file.SizeOnDisk;
                 ownFiles++;
                 batchFiles++;
@@ -665,6 +671,7 @@ public sealed class ScanSession : IDisposable
         {
             node.OwnSize = ownSize;
             node.OwnFileCount = ownFiles;
+            node.OwnLatestFileWriteUtc = latestWrite;
             Interlocked.Add(ref _files, batchFiles);
             Interlocked.Add(ref _bytes, batchBytes);
         }

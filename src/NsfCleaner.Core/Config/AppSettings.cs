@@ -30,8 +30,14 @@ public sealed record ScanSettings
     /// <summary>Installers/archives in Downloads untouched for this long are listed (Level 3).</summary>
     public int OldDownloadAgeDays { get; init; } = 30;
 
-    /// <summary>Large files not opened or modified for this long are listed (Level 3).</summary>
+    /// <summary>Files not opened or modified for this long are listed (Level 3).</summary>
     public int StaleFileAgeDays { get; init; } = 180;
+
+    /// <summary>
+    /// Unused files smaller than this are not listed: without a floor a disk holds millions of
+    /// old small files, and they free little space.
+    /// </summary>
+    public int StaleFileMinSizeMb { get; init; } = 100;
 
     /// <summary>Log files older than this are safe to delete (Level 1).</summary>
     public int OldLogAgeDays { get; init; } = 14;

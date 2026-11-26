@@ -23,14 +23,23 @@ public static class BuiltInExclusions
     public static readonly IReadOnlyList<string> ProtectedExtensions = [".blend", ".unity", ".cs", ".java", ".py", ".psd"];
 
     /// <summary>Rebuildable caches inside a Chromium "User Data" folder; everything else there is profile data.</summary>
-    private static readonly string[] ChromiumCacheSubpaths =
+    internal static readonly string[] ChromiumCacheSubpaths =
     [
         @"*\Cache", @"*\Code Cache", @"*\GPUCache", @"*\DawnCache", @"*\DawnGraphiteCache", @"*\DawnWebGPUCache",
         "ShaderCache", "GrShaderCache", "GraphiteDawnCache",
     ];
 
+    /// <summary>
+    /// GPU drivers keep shader caches under LocalLow next to game saves. The caches are rebuilt
+    /// automatically, so they stay cleanable while the rest of LocalLow is locked.
+    /// </summary>
+    internal static readonly string[] LocalLowShaderCacheSubpaths =
+    [
+        @"NVIDIA\PerDriverVersion\DXCache", @"NVIDIA\PerDriverVersion\GLCache", @"Intel\ShaderCache",
+    ];
+
     /// <summary>Opera keeps the profile directly in its folder (plus side profiles).</summary>
-    private static readonly string[] OperaCacheSubpaths =
+    internal static readonly string[] OperaCacheSubpaths =
     [
         "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache",
         "ShaderCache", "GrShaderCache", "GraphiteDawnCache",
@@ -71,7 +80,7 @@ public static class BuiltInExclusions
         Folder("games.my-games", Join(paths.Documents, "My Games"), @"Belgeler\My Games (oyun kayıtları)");
         Folder("games.minecraft-saves", Join(paths.RoamingAppData, @".minecraft\saves"), "Minecraft dünyaları");
         Folder("games.minecraft-mods", Join(paths.RoamingAppData, @".minecraft\mods"), "Minecraft modları");
-        Folder("games.locallow", paths.LocalLowAppData, @"AppData\LocalLow (Unity oyun kayıtları)");
+        Folder("games.locallow", paths.LocalLowAppData, @"AppData\LocalLow (Unity oyun kayıtları)", LocalLowShaderCacheSubpaths);
 
         // Browser profiles: passwords, cookies, bookmarks, extensions, sessions. Caches stay cleanable.
         Folder("browser.chrome", Join(paths.LocalAppData, @"Google\Chrome\User Data"), "Chrome profil verileri", ChromiumCacheSubpaths);
