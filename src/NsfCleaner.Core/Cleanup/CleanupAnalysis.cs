@@ -57,6 +57,7 @@ public sealed class CleanupAnalysis : IScanObserver
     private readonly ScanSettings _settings;
     private readonly IReadOnlyList<ExclusionRule> _exclusions;
     private readonly DateTime _now;
+    private readonly bool _offerRecycleBins;
 
     private readonly LocationRule[] _folderRules;
     private readonly Dictionary<string, LocationRule[]> _fileRulesByFolder;
@@ -84,6 +85,7 @@ public sealed class CleanupAnalysis : IScanObserver
         IRecycleBinInfo recycleBin,
         AppSettings settings,
         DateTime nowUtc,
+        bool offerRecycleBins,
         ILogger logger)
     {
         _paths = paths;
@@ -93,6 +95,7 @@ public sealed class CleanupAnalysis : IScanObserver
         _logger = logger;
         _settings = settings.Scan;
         _now = nowUtc;
+        _offerRecycleBins = offerRecycleBins;
         _exclusions = settings.Exclusions.ComposeWith(BuiltInExclusions.Create(paths));
 
         var rules = CleanupCatalog.Create(paths);
@@ -368,8 +371,11 @@ public sealed class CleanupAnalysis : IScanObserver
 
         var applications = new ApplicationTrees(_binaries, ContainerFolders(scan));
         var candidates = new List<CleanupCandidate>();
-        candidates.AddRange(_aggregates.Values.Select(a => a.ToCandidate()));
-        candidates.AddRange(RecycleBins(scan));
+        candidates.AddRange(WithinScannedRoots(_aggregates.Values.Select(a => a.ToCandidate()), scan));
+        if (_offerRecycleBins)
+        {
+            candidates.AddRange(RecycleBins(scan));
+        }
 
         if (!scan.WasCancelled)
         {
@@ -440,6 +446,36 @@ public sealed class CleanupAnalysis : IScanObserver
             WasCancelled = cancelled || scan.WasCancelled,
             Duration = clock.Elapsed,
         };
+    }
+
+    /// <summary>
+    /// A location rule names a whole folder (e.g. <c>%TEMP%</c>), but a folder scan may have read
+    /// only part of it. Cleaning acts on the candidate's path, so it must never reach beyond what
+    /// was scanned: such a candidate is narrowed to the scanned root inside it (its contents; the
+    /// root itself stays). With several scanned roots inside one rule folder the found sizes
+    /// cannot be told apart, so that candidate is dropped.
+    /// </summary>
+    private IEnumerable<CleanupCandidate> WithinScannedRoots(IEnumerable<CleanupCandidate> found, ScanResult scan)
+    {
+        var roots = scan.Roots.Where(r => r.Tree is not null && r.Path is not null).Select(r => r.Path!).ToList();
+        foreach (var candidate in found)
+        {
+            if (roots.Any(root => IsSameOrUnder(candidate.Path, root)))
+            {
+                yield return candidate;
+                continue;
+            }
+
+            var inside = roots.Where(root => IsStrictlyUnder(root, candidate.Path)).ToList();
+            if (inside.Count == 1)
+            {
+                yield return candidate with { Path = inside[0], Kind = CandidateKind.FolderContents };
+            }
+            else
+            {
+                _logger.LogDebug("Not offered (only partly scanned): {Path}", candidate.Path);
+            }
+        }
     }
 
     private IEnumerable<CleanupCandidate> RecycleBins(ScanResult scan)
@@ -747,7 +783,7 @@ public sealed class CleanupAnalysis : IScanObserver
     /// <summary>Level 4 never becomes a candidate (large files are listed for information); locks are attached.</summary>
     private List<CleanupCandidate> ApplyProtectionAndLocks(List<CleanupCandidate> candidates)
     {
-        var evaluator = new ExclusionEvaluator(_exclusions, new GitRepositoryLocator([_paths.UserProfile]));
+        var locks = new CandidateLocks(_exclusions, _paths);
         var result = new List<CleanupCandidate>(candidates.Count);
 
         foreach (var candidate in candidates)
@@ -779,13 +815,7 @@ public sealed class CleanupAnalysis : IScanObserver
                 continue;
             }
 
-            var isDirectory = candidate.Kind != CandidateKind.File;
-            var lockMatch = evaluator.GetDeletionLock(candidate.Path, isDirectory);
-            if (lockMatch?.Type == ExclusionMatchType.ContainsExcludedItem && candidate.Kind == CandidateKind.FolderContents)
-            {
-                lockMatch = null; // the excluded items inside are skipped one by one when cleaning
-            }
-
+            var lockMatch = locks.Find(candidate);
             result.Add(lockMatch is null ? candidate : candidate with { Lock = lockMatch });
         }
 

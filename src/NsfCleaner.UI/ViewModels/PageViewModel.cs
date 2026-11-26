@@ -16,4 +16,14 @@ public abstract class PageViewModel : ObservableObject
 
     /// <summary>Temporary note while a page is still being built; <c>null</c> once it is complete.</summary>
     public virtual string? UnderConstructionNote => null;
+
+    /// <summary>The page became the visible one.</summary>
+    public virtual void OnNavigatedTo()
+    {
+    }
+
+    /// <summary>Another page replaced this one.</summary>
+    public virtual void OnNavigatedFrom()
+    {
+    }
 }

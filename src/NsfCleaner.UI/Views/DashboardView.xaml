@@ -10,12 +10,243 @@
     <ScrollViewer Focusable="False"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
-        <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
-            <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
-            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,28" Text="{Binding Description}" />
+        <StackPanel MaxWidth="1100" Margin="0,0,8,16" HorizontalAlignment="Stretch">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.GhostSmall}" VerticalAlignment="Top"
+                        Command="{Binding RefreshCommand}" ToolTip="Diskleri ve Geri Dönüşüm Kutusunu yenile">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE72C;" />
+                        <TextBlock Text="Yenile" />
+                    </StackPanel>
+                </Button>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,20" Text="{Binding Description}" />
+                </StackPanel>
+            </DockPanel>
 
-            <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,12" Text="Risk seviyeleri" />
+            <!-- Open programs whose caches are cleaned -->
+            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="10" BorderThickness="1"
+                    Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                    Visibility="{Binding HasRunningApps, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" Margin="0,1,12,0" VerticalAlignment="Top"
+                               Foreground="{StaticResource Brush.Tone.Warning}" Text="&#xE7BA;" />
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding RunningAppsText}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,3,0,0"
+                                   Text="Temizlikten önce bu programları kapatırsan önbellekleri eksiksiz silinir. Açık kalırlarsa kullandıkları dosyalar atlanır; temizlik öncesinde yeniden hatırlatılır." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
+            <!-- Scan error -->
+            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="10" BorderThickness="1"
+                    Background="{StaticResource Brush.Tone.Danger.Tint}" BorderBrush="{StaticResource Brush.Danger}"
+                    Visibility="{Binding LastError, Converter={StaticResource HasValueToVisibility}}">
+                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding LastError}" />
+            </Border>
+
+            <!-- Drives -->
+            <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,12" Text="Diskler" />
+            <ItemsControl Focusable="False" ItemsSource="{Binding Drives}" Margin="0,0,-12,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DriveCardViewModel}">
+                        <Border Width="340" Margin="0,0,12,12" Padding="18,16">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <CheckBox DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center"
+                                              IsChecked="{Binding IsSelected}"
+                                              AutomationProperties.Name="{Binding DisplayName, StringFormat='{}{0} taransın'}"
+                                              ToolTip="Taramaya dahil et" />
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Pill}"
+                                            Background="{StaticResource Brush.Accent.Tint}" BorderBrush="{StaticResource Brush.Accent}"
+                                            Visibility="{Binding IsSystemDrive, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{StaticResource Brush.Accent}" Text="Sistem" />
+                                    </Border>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Pill}"
+                                            Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.BorderStrong}"
+                                            Visibility="{Binding IsRemovable, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{StaticResource Brush.TextSecondary}" Text="Çıkarılabilir" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" Margin="0,0,10,0"
+                                               Foreground="{StaticResource Brush.TextSecondary}" Text="&#xEDA2;" />
+                                    <TextBlock Style="{StaticResource Text.SectionTitle}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Text="{Binding DisplayName}" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Text.Caption}" Margin="30,4,0,0" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding MediaLine}" ToolTip="{Binding MediaLine}" />
+                                <ProgressBar Margin="0,16,0,0" Height="8" Value="{Binding UsedPercent, Mode=OneWay}"
+                                             Foreground="{Binding FullnessLevel, Converter={StaticResource FullnessBrush}}"
+                                             AutomationProperties.Name="Doluluk" />
+                                <DockPanel Margin="0,8,0,0">
+                                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Text="{Binding UsedText}" />
+                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding UsageText}" />
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0"
+                                               Foreground="{StaticResource Brush.TextMuted}" Text="&#xE74D;" />
+                                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding RecycleBinText}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Scan + Recycle Bin -->
+            <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="340" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <!-- Idle -->
+                        <StackPanel Visibility="{Binding Workflow.IsRunning, Converter={StaticResource InverseBoolToVisibility}}">
+                            <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Tarama" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,16"
+                                       Text="Tarama yalnızca okur, hiçbir şey silmez. Sonra bulunanları risk seviyesine göre inceler, neyin silineceğine sen karar verirsin." />
+                            <WrapPanel>
+                                <Button Style="{StaticResource Button.Primary}" Margin="0,0,8,8" Command="{Binding ScanDrivesCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" Text="&#xE721;" />
+                                        <TextBlock Text="{Binding ScanButtonText}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource Button.Secondary}" Margin="0,0,8,8" Command="{Binding ScanFolderCommand}"
+                                        ToolTip="Yalnızca seçeceğin bir klasörü tara">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" Text="&#xE838;" />
+                                        <TextBlock Text="Klasör tara…" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <!-- Running -->
+                        <StackPanel Visibility="{Binding Workflow.IsRunning, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" VerticalAlignment="Center"
+                                           Text="{Binding Workflow.ElapsedText}" />
+                                <TextBlock Style="{StaticResource Text.SectionTitle}" Text="{Binding Workflow.StageText}" />
+                            </DockPanel>
+                            <ProgressBar Margin="0,14,0,0" Value="{Binding Workflow.Percent, Mode=OneWay}"
+                                         IsIndeterminate="{Binding Workflow.IsIndeterminate, Mode=OneWay}"
+                                         AutomationProperties.Name="Tarama ilerlemesi" />
+                            <TextBlock Margin="0,10,0,0" FontSize="13" Text="{Binding Workflow.CountersText}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                                       Text="{Binding Workflow.CurrentPath}" ToolTip="{Binding Workflow.CurrentPath}" />
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,0" Command="{Binding PauseCommand}"
+                                        Visibility="{Binding Workflow.CanPause, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE769;" />
+                                        <TextBlock Text="Duraklat" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,0" Command="{Binding ResumeCommand}"
+                                        Visibility="{Binding Workflow.CanResume, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE768;" />
+                                        <TextBlock Text="Devam et" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource Button.GhostSmall}" Command="{Binding CancelScanCommand}" Content="İptal" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" Margin="0,0,10,0"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Text="&#xE74D;" />
+                            <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Geri Dönüşüm Kutusu" />
+                        </StackPanel>
+                        <TextBlock Margin="0,12,0,0" FontSize="24" FontWeight="SemiBold" Text="{Binding RecycleBinText}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,4,0,14" Text="{Binding RecycleBinDetail}" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,0" Command="{Binding OpenRecycleBinCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE8A7;" />
+                                    <TextBlock Text="Aç" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource Button.Danger}" FontSize="12" Padding="10,6"
+                                    Command="{Binding EmptyRecycleBinCommand}" Content="Boşalt…"
+                                    ToolTip="İçindekileri kalıcı olarak siler (onay istenir)" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Last results -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0"
+                    Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding ViewResultsCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Sonuçları incele" />
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="8,0,0,0" Text="&#xE76C;" />
+                            </StackPanel>
+                        </Button>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Son tarama" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                                       Text="{Binding ResultsSummary}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl Margin="0,16,-10,0" Focusable="False" ItemsSource="{Binding LevelSummaries}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:LevelSummary}">
+                                <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="8" BorderThickness="1"
+                                        Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}">
+                                    <StackPanel>
+                                        <Border Style="{StaticResource Pill}"
+                                                Background="{Binding Info.Level, Converter={StaticResource RiskTintBrush}}"
+                                                BorderBrush="{Binding Info.Level, Converter={StaticResource RiskBrush}}">
+                                            <TextBlock Style="{StaticResource Text.Pill}"
+                                                       Foreground="{Binding Info.Level, Converter={StaticResource RiskBrush}}"
+                                                       Text="{Binding Info.Badge}" />
+                                        </Border>
+                                        <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Info.Title}" />
+                                        <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding SizeText}" />
+                                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding CountText}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Margin="0,14,0,0" FontSize="13" Foreground="{StaticResource Brush.Risk.Safe}" Text="{Binding ReadyToCleanText}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Legend -->
+            <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,28,0,12" Text="Risk seviyeleri ne anlama geliyor?" />
             <ItemsControl Margin="0,0,-12,0" Focusable="False" ItemsSource="{Binding RiskLevels}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -24,31 +255,24 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:RiskLevelInfo}">
-                        <Border Style="{StaticResource Card}" Margin="0,0,12,12">
-                            <StackPanel>
-                                <Border HorizontalAlignment="Left" CornerRadius="10" Padding="10,3" BorderThickness="1"
+                        <Border Style="{StaticResource Card}" Margin="0,0,12,12" Padding="16,14">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="0,2,14,0"
                                         Background="{Binding Level, Converter={StaticResource RiskTintBrush}}"
                                         BorderBrush="{Binding Level, Converter={StaticResource RiskBrush}}">
-                                    <TextBlock FontSize="11" FontWeight="Bold"
+                                    <TextBlock Style="{StaticResource Text.Pill}"
                                                Foreground="{Binding Level, Converter={StaticResource RiskBrush}}"
                                                Text="{Binding Badge}" />
                                 </Border>
-                                <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,14,0,4" Text="{Binding Title}" />
-                                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Description}" />
-                            </StackPanel>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                    <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" Text="{Binding Description}" />
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <Border Style="{StaticResource Card}" Margin="0,4,0,0">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" Margin="0,0,12,0"
-                               Foreground="{StaticResource Brush.Accent}" Text="&#xE946;" />
-                    <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
-                               Text="{Binding UnderConstructionNote}" />
-                </DockPanel>
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

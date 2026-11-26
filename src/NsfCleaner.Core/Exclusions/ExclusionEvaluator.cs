@@ -101,14 +101,20 @@ public sealed class ExclusionEvaluator
     public IReadOnlyList<ExclusionRule> SkippedRules { get; }
 
     /// <summary>The strongest exclusion matching the path itself, or <c>null</c>.</summary>
-    public ExclusionMatch? Match(string path, bool isDirectory)
+    public ExclusionMatch? Match(string path, bool isDirectory) => Match(path, isDirectory, ignoredRuleIds: null);
+
+    /// <summary>
+    /// The strongest exclusion matching the path itself, leaving out the rules in
+    /// <paramref name="ignoredRuleIds"/> (locks the user lifted for this one item).
+    /// </summary>
+    public ExclusionMatch? Match(string path, bool isDirectory, IReadOnlyCollection<string>? ignoredRuleIds)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ExclusionMatch? best = null;
 
         foreach (var folder in _folders)
         {
-            if (IsSameOrUnder(path, folder.Path) && !IsAllowedSubpath(path, folder))
+            if (IsSameOrUnder(path, folder.Path) && !IsAllowedSubpath(path, folder) && !IsIgnored(folder.Rule, ignoredRuleIds))
             {
                 Consider(ref best, folder.Rule, path.Length == folder.Path.Length ? ExclusionMatchType.Exact : ExclusionMatchType.Inside);
             }
@@ -116,7 +122,7 @@ public sealed class ExclusionEvaluator
 
         foreach (var file in _files)
         {
-            if (AreEqual(path, file.Path))
+            if (AreEqual(path, file.Path) && !IsIgnored(file.Rule, ignoredRuleIds))
             {
                 Consider(ref best, file.Rule, ExclusionMatchType.Exact);
             }
@@ -127,14 +133,16 @@ public sealed class ExclusionEvaluator
             var name = Path.GetFileName(path.AsSpan());
             foreach (var extension in _extensions)
             {
-                if (name.Length > extension.Value.Length && name.EndsWith(extension.Value, StringComparison.OrdinalIgnoreCase))
+                if (name.Length > extension.Value.Length
+                    && name.EndsWith(extension.Value, StringComparison.OrdinalIgnoreCase)
+                    && !IsIgnored(extension, ignoredRuleIds))
                 {
                     Consider(ref best, extension, ExclusionMatchType.Extension);
                 }
             }
         }
 
-        if (_gitRule is not null && _gitLocator is not null && best?.Mode != ExclusionMode.SkipScan)
+        if (_gitRule is not null && _gitLocator is not null && best?.Mode != ExclusionMode.SkipScan && !IsIgnored(_gitRule, ignoredRuleIds))
         {
             var repositoryRoot = _gitLocator.FindRepositoryRoot(path);
             if (repositoryRoot is not null && !IsInsideBuildOutput(path, repositoryRoot))
@@ -185,9 +193,16 @@ public sealed class ExclusionEvaluator
     /// The exclusion that forbids deleting this item, or <c>null</c>. For a folder this also
     /// covers excluded folders/files somewhere inside it.
     /// </summary>
-    public ExclusionMatch? GetDeletionLock(string path, bool isDirectory)
+    public ExclusionMatch? GetDeletionLock(string path, bool isDirectory) => GetDeletionLock(path, isDirectory, ignoredRuleIds: null);
+
+    /// <summary>
+    /// As <see cref="GetDeletionLock(string, bool)"/>, leaving out the rules in
+    /// <paramref name="ignoredRuleIds"/> when they match the path itself. Excluded items
+    /// inside a folder always lock it: lifting a lock never reaches other excluded items.
+    /// </summary>
+    public ExclusionMatch? GetDeletionLock(string path, bool isDirectory, IReadOnlyCollection<string>? ignoredRuleIds)
     {
-        var match = Match(path, isDirectory);
+        var match = Match(path, isDirectory, ignoredRuleIds);
         if (match is not null || !isDirectory)
         {
             return match;
@@ -203,6 +218,9 @@ public sealed class ExclusionEvaluator
 
         return null;
     }
+
+    private static bool IsIgnored(ExclusionRule rule, IReadOnlyCollection<string>? ignoredRuleIds) =>
+        ignoredRuleIds is { Count: > 0 } && rule.Mode == ExclusionMode.LockDeletion && ignoredRuleIds.Contains(rule.Id);
 
     private static void Consider(ref ExclusionMatch? best, ExclusionRule rule, ExclusionMatchType type)
     {

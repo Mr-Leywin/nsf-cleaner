@@ -54,6 +54,9 @@ public sealed record AuditRecord
     /// <summary>The first failures of the item (the rest are counted only).</summary>
     public IReadOnlyList<CleanupFailure>? Failures { get; init; }
 
+    /// <summary>Exclusion rules whose lock the user lifted for this item.</summary>
+    public IReadOnlyList<string>? LiftedLocks { get; init; }
+
     // ----- summary
     public bool? Cancelled { get; init; }
 

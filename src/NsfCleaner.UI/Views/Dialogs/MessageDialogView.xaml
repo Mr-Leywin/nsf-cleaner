@@ -1,0 +1,68 @@
+<UserControl x:Class="NsfCleaner.UI.Views.Dialogs.MessageDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dlg="clr-namespace:NsfCleaner.UI.ViewModels.Dialogs"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=dlg:MessageDialogViewModel}"
+             MaxWidth="600">
+
+    <StackPanel>
+        <DockPanel>
+            <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="20" Margin="0,0,16,0" VerticalAlignment="Top"
+                    Background="{Binding Tone, Converter={StaticResource ToneTintBrush}}">
+                <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" HorizontalAlignment="Center"
+                           Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"
+                           Text="{Binding Tone, Converter={StaticResource ToneGlyph}}" />
+            </Border>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.SectionTitle}" FontSize="19" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Text.Body}" Margin="0,10,0,0" LineHeight="21" Text="{Binding Message}" />
+            </StackPanel>
+        </DockPanel>
+
+        <ItemsControl Margin="56,14,0,0" Focusable="False" ItemsSource="{Binding Bullets}"
+                      Visibility="{Binding HasBullets, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0,0,0,8">
+                        <Ellipse DockPanel.Dock="Left" Width="5" Height="5" Margin="0,7,10,0" VerticalAlignment="Top"
+                                 Fill="{StaticResource Brush.TextMuted}" />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding}" />
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Margin="56,10,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                Background="{StaticResource Brush.Tone.Danger.Tint}" BorderBrush="{StaticResource Brush.Danger}"
+                Visibility="{Binding HasAcknowledgement, Converter={StaticResource BoolToVisibility}}">
+            <CheckBox x:Name="Acknowledge" IsChecked="{Binding IsAcknowledged}" VerticalContentAlignment="Top">
+                <TextBlock Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" Text="{Binding AcknowledgementText}" />
+            </CheckBox>
+        </Border>
+
+        <StackPanel Margin="0,24,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Style="{StaticResource Button.Ghost}" Margin="0,0,8,0" Content="{Binding TertiaryText}"
+                    Command="{Binding TertiaryCommand}"
+                    Visibility="{Binding HasTertiary, Converter={StaticResource BoolToVisibility}}" />
+            <Button x:Name="SecondaryButton" Style="{StaticResource Button.Secondary}" Margin="0,0,8,0" Content="{Binding SecondaryText}"
+                    Command="{Binding SecondaryCommand}"
+                    Visibility="{Binding HasSecondary, Converter={StaticResource BoolToVisibility}}" />
+            <Button x:Name="PrimaryButton" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsDestructive}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

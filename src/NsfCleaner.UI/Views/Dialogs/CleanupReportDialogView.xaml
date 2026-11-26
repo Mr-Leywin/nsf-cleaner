@@ -1,0 +1,112 @@
+<UserControl x:Class="NsfCleaner.UI.Views.Dialogs.CleanupReportDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dlg="clr-namespace:NsfCleaner.UI.ViewModels.Dialogs"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=dlg:CleanupReportDialogViewModel}"
+             Width="700">
+
+    <Grid MaxHeight="620">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="20" Margin="0,0,16,0" VerticalAlignment="Top"
+                    Background="{Binding Tone, Converter={StaticResource ToneTintBrush}}">
+                <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" HorizontalAlignment="Center"
+                           Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}"
+                           Text="{Binding Tone, Converter={StaticResource ToneGlyph}}" />
+            </Border>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.SectionTitle}" FontSize="19" Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" Text="{Binding Subtitle}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Headline numbers -->
+        <ItemsControl Grid.Row="1" Margin="0,20,-10,0" Focusable="False" ItemsSource="{Binding Tiles}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type dlg:ReportTile}">
+                    <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="8" BorderThickness="1"
+                            Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Label}" />
+                            <TextBlock Margin="0,4,0,0" FontSize="20" FontWeight="SemiBold"
+                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding Value}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" Text="{Binding Caption}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Filter tabs -->
+        <Border Grid.Row="2" Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,20,0,10">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Style="{StaticResource Segment}" GroupName="ReportFilter" Content="{Binding AllTabText}"
+                             IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                <RadioButton Style="{StaticResource Segment}" GroupName="ReportFilter" Content="{Binding CleanedTabText}"
+                             IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Cleaned}" />
+                <RadioButton Style="{StaticResource Segment}" GroupName="ReportFilter" Content="{Binding ProblemsTabText}"
+                             IsChecked="{Binding Filter, Converter={StaticResource EnumEquals}, ConverterParameter=Problems}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Items -->
+        <Border Grid.Row="3" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}" MinHeight="120">
+            <ListBox Style="{StaticResource ResultsList}" Padding="4" ItemsSource="{Binding VisibleRows}"
+                     AutomationProperties.Name="İşlenen öğeler">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type dlg:CleanupResultRow}">
+                        <Grid Margin="8,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="80" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock FontSize="13" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis"
+                                           Text="{Binding Location}" ToolTip="{Binding Location}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                           Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding Reason}"
+                                           Visibility="{Binding HasReason, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Margin="12,0" FontSize="12" VerticalAlignment="Top" TextWrapping="Wrap"
+                                       Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding OutcomeText}" />
+                            <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding SizeText}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <DockPanel Grid.Row="4" Margin="0,20,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Style="{StaticResource Button.GhostSmall}" Command="{Binding OpenAuditLogCommand}"
+                    Visibility="{Binding HasAuditLog, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE81C;" />
+                    <TextBlock Text="Denetim kaydını göster" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="PrimaryButton" DockPanel.Dock="Right" Style="{StaticResource Button.Primary}"
+                    Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Margin="0,0,8,0"
+                    Content="{Binding SecondaryText}" Command="{Binding SecondaryCommand}"
+                    Visibility="{Binding HasSecondary, Converter={StaticResource BoolToVisibility}}" />
+        </DockPanel>
+    </Grid>
+</UserControl>

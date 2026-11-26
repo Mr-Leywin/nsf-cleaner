@@ -429,6 +429,69 @@ public class CleanupAnalysisTests
     }
 
     [Fact]
+    public async Task Folder_scans_do_not_offer_the_drive_Recycle_Bin()
+    {
+        using var mock = new MockSystem();
+        var recycleBin = new FakeRecycleBin((12_345, 3));
+
+        var report = await AnalyzeAsync(mock, recycleBin: recycleBin, offerRecycleBins: false);
+
+        Assert.DoesNotContain(report.Candidates, c => c.Kind == CandidateKind.RecycleBin);
+        Assert.Empty(recycleBin.Queried);
+    }
+
+    [Fact]
+    public async Task A_folder_scan_inside_a_rule_folder_offers_only_the_scanned_part()
+    {
+        using var mock = new MockSystem();
+        Old(mock.CreateFile(@"Users\me\AppData\Local\Temp\sub\old.tmp", "scanned"), 3);
+        Old(mock.CreateFile(@"Users\me\AppData\Local\Temp\elsewhere\old.tmp", "not scanned"), 3);
+        Old(mock.CreateFile(@"Users\me\AppData\Local\Temp\top.tmp", "not scanned"), 3);
+        var root = mock.At(@"Users\me\AppData\Local\Temp\sub");
+
+        var report = await AnalyzeAsync(mock, root: root);
+
+        var temp = Single(report, "temp.user");
+        Assert.Equal(root, temp.Path, ignoreCase: true);
+        Assert.Equal(CandidateKind.FolderContents, temp.Kind);
+        Assert.Equal(1, temp.FileCount);
+        Assert.NotNull(temp.Filter); // still only files older than a day
+    }
+
+    [Fact]
+    public async Task A_whole_folder_rule_is_narrowed_to_the_contents_of_the_scanned_root()
+    {
+        using var mock = new MockSystem();
+        mock.CreateFile(@"Users\me\AppData\Local\npm-cache\_cacache\index-v5\a", "cache");
+        mock.CreateFile(@"Users\me\AppData\Local\npm-cache\_logs\b.log", "log");
+        var root = mock.At(@"Users\me\AppData\Local\npm-cache\_cacache");
+
+        var report = await AnalyzeAsync(mock, root: root);
+
+        var npm = Single(report, "pkg.npm");
+        Assert.Equal(root, npm.Path, ignoreCase: true);
+        Assert.Equal(CandidateKind.FolderContents, npm.Kind);
+    }
+
+    [Fact]
+    public async Task Locked_candidates_carry_the_lock_that_the_user_may_lift_for_the_item()
+    {
+        using var mock = new MockSystem();
+        var big = mock.CreateFile(@"Users\me\Documents\video.mp4", new string('x', 2 * 1024 * 1024));
+
+        var report = await AnalyzeAsync(mock, Settings(largeMb: 1));
+
+        var candidate = Candidate(report, big);
+        Assert.True(candidate.IsLocked);
+        Assert.Equal(BuiltInExclusions.PersonalDocumentsId, candidate.Lock!.Rule.Id);
+        Assert.True(candidate.Lock.CanBeLiftedForItem);
+
+        var lifted = CandidateLocks.FromSettings(Settings(largeMb: 1), mock.Paths, [new LockOverride(big, BuiltInExclusions.PersonalDocumentsId)]);
+        Assert.Null(lifted.Find(candidate));
+        Assert.True(lifted.IsLifted(candidate.Path, candidate.Kind));
+    }
+
+    [Fact]
     public async Task Skip_scanning_exclusions_flow_into_the_scan_and_hide_candidates()
     {
         using var mock = new MockSystem();
@@ -450,7 +513,9 @@ public class CleanupAnalysisTests
         MockSystem mock,
         AppSettings? settings = null,
         IInstalledSoftwareCatalog? software = null,
-        IRecycleBinInfo? recycleBin = null)
+        IRecycleBinInfo? recycleBin = null,
+        string? root = null,
+        bool offerRecycleBins = true)
     {
         var analyzer = new CleanupAnalyzer(
             mock.Paths,
@@ -459,10 +524,10 @@ public class CleanupAnalysisTests
             recycleBin ?? new FakeRecycleBin(),
             new FixedTimeProvider(Now),
             NullLogger<CleanupAnalyzer>.Instance);
-        var analysis = analyzer.BeginAnalysis(settings ?? Settings());
+        var analysis = analyzer.BeginAnalysis(settings ?? Settings(), offerRecycleBins);
 
         var engine = new ScanEngine(new DriveDetector(), mock.Paths, NullLogger<ScanEngine>.Instance);
-        using var session = engine.Start(new ScanRequest { Roots = [mock.RootPath], Exclusions = analysis.Exclusions }, analysis, Ct);
+        using var session = engine.Start(new ScanRequest { Roots = [root ?? mock.RootPath], Exclusions = analysis.Exclusions }, analysis, Ct);
         var scan = await session.Completion.WaitAsync(TimeSpan.FromSeconds(60), Ct);
 
         return await analysis.CompleteAsync(scan, cancellationToken: Ct);

@@ -22,9 +22,14 @@ public sealed class CleanupAnalyzer(
     TimeProvider time,
     ILogger<CleanupAnalyzer> logger)
 {
-    public CleanupAnalysis BeginAnalysis(AppSettings settings)
+    /// <param name="settings">Thresholds and exclusions to use.</param>
+    /// <param name="offerRecycleBins">
+    /// Offer emptying the Recycle Bin of the scanned volumes. Meant for whole-drive scans: a
+    /// folder scan is about that folder, not about everything deleted on the drive.
+    /// </param>
+    public CleanupAnalysis BeginAnalysis(AppSettings settings, bool offerRecycleBins = true)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new CleanupAnalysis(paths, guard, software, recycleBin, settings, time.GetUtcNow().UtcDateTime, logger);
+        return new CleanupAnalysis(paths, guard, software, recycleBin, settings, time.GetUtcNow().UtcDateTime, offerRecycleBins, logger);
     }
 }

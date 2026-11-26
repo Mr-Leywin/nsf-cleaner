@@ -7,7 +7,7 @@ namespace NsfCleaner.Core.Config;
 /// exclusion entries that cannot be used. Never throws — a hand-edited file should cost
 /// the user one bad entry, not all of their settings.
 /// </summary>
-internal static class SettingsValidator
+public static class SettingsValidator
 {
     public static (AppSettings Settings, IReadOnlyList<string> Issues) Normalize(AppSettings? input)
     {

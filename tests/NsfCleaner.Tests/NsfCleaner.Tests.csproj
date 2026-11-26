@@ -6,14 +6,19 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>NsfCleaner.Tests</RootNamespace>
+    <!-- View-model and view tests need the WPF types. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- WPF projects leave System.IO out of the implicit usings; the tests use it everywhere. -->
+    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NsfCleaner.Core\NsfCleaner.Core.csproj" />
+    <ProjectReference Include="..\..\src\NsfCleaner.UI\NsfCleaner.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -19,6 +19,12 @@ public sealed record CleanupRequest
 
     /// <summary>Check and count everything, delete nothing.</summary>
     public bool DryRun { get; init; }
+
+    /// <summary>
+    /// Deletion locks the user lifted for single items (see <see cref="LockOverride"/>). Each
+    /// applies only to its exact path and rule; protection (Level 4) is never affected.
+    /// </summary>
+    public IReadOnlyList<LockOverride> UnlockedItems { get; init; } = [];
 }
 
 public enum CleanupOutcome

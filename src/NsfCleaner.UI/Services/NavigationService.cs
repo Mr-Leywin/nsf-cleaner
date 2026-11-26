@@ -13,7 +13,15 @@ public sealed partial class NavigationService(IServiceProvider services) : Obser
     public void NavigateTo(PageViewModel page)
     {
         ArgumentNullException.ThrowIfNull(page);
+        if (ReferenceEquals(page, CurrentPage))
+        {
+            return;
+        }
+
+        var previous = CurrentPage;
         CurrentPage = page;
+        previous?.OnNavigatedFrom();
+        page.OnNavigatedTo();
     }
 
     public void NavigateTo<TPage>()

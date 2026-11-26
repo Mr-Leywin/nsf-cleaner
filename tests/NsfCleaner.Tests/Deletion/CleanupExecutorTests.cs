@@ -2,6 +2,7 @@ using NsfCleaner.Core.Cleanup;
 using NsfCleaner.Core.Config;
 using NsfCleaner.Core.Deletion;
 using NsfCleaner.Core.Drives;
+using NsfCleaner.Core.Exclusions;
 using NsfCleaner.Core.Models;
 using NsfCleaner.Core.Protection;
 using NsfCleaner.Core.Scanning;
@@ -427,6 +428,90 @@ public class CleanupExecutorTests : IDisposable
         Assert.True(File.Exists(_mock.At(@"Users\me\AppData\LocalLow\Studio\Game\save.dat")));
         Assert.True(File.Exists(_mock.At(@"Users\me\Documents\thesis.docx")));
         Assert.True(Directory.Exists(_mock.At(@"Users\me\AppData\Local\Temp")));
+    }
+
+    [Fact]
+    public async Task A_lock_lifted_for_one_item_lets_only_that_item_go_and_is_audited()
+    {
+        var unlocked = _mock.CreateFile(@"Users\me\Documents\old-video.mp4", "video");
+        var stillLocked = _mock.CreateFile(@"Users\me\Documents\other.mp4", "other");
+        var lift = new LockOverride(unlocked, BuiltInExclusions.PersonalDocumentsId);
+
+        var result = await ExecuteAsync(
+            Request([FileItem(unlocked), FileItem(stillLocked)]) with { Mode = DeleteMode.Permanent, UnlockedItems = [lift] });
+
+        Assert.Equal(CleanupOutcome.Deleted, result.Items.Single(i => i.Candidate.Path == unlocked).Outcome);
+        Assert.Equal(CleanupOutcome.Skipped, result.Items.Single(i => i.Candidate.Path == stillLocked).Outcome);
+        Assert.False(File.Exists(unlocked));
+        Assert.True(File.Exists(stillLocked));
+
+        var record = AuditLog.Read(result.AuditLogPath!).Single(r => r.Type == "item" && r.Path == unlocked);
+        Assert.Equal([BuiltInExclusions.PersonalDocumentsId], record.LiftedLocks!);
+    }
+
+    [Fact]
+    public async Task Lifting_one_lock_leaves_every_other_lock_in_force()
+    {
+        var psd = _mock.CreateFile(@"Users\me\Documents\design.psd", "layers");
+        var inner = _mock.CreateFile(@"Data\project\keep\notes.txt", "notes");
+        var elsewhere = _mock.CreateFile(@"Users\me\Documents\elsewhere.mp4", "video");
+        var settings = AppSettings.Default with
+        {
+            Exclusions = new ExclusionSettings
+            {
+                UserRules = [new ExclusionRule { Id = "u-keep", Kind = ExclusionKind.Folder, Value = _mock.At(@"Data\project\keep") }],
+            },
+        };
+
+        var result = await ExecuteAsync(
+            Request([FileItem(psd), FolderItem(@"Data\project"), FileItem(elsewhere)]) with
+            {
+                Mode = DeleteMode.Permanent,
+                UnlockedItems =
+                [
+                    new LockOverride(psd, BuiltInExclusions.PersonalDocumentsId),      // the .psd rule still applies
+                    new LockOverride(_mock.At(@"Data\project"), "u-keep"),            // an excluded item inside still locks the folder
+                    new LockOverride(_mock.At(@"Users\me\Documents\other.mp4"), BuiltInExclusions.PersonalDocumentsId), // another path
+                ],
+            },
+            settings);
+
+        Assert.All(result.Items, i => Assert.Equal(CleanupOutcome.Skipped, i.Outcome));
+        Assert.True(File.Exists(psd));
+        Assert.True(File.Exists(inner));
+        Assert.True(File.Exists(elsewhere));
+    }
+
+    [Fact]
+    public async Task A_lifted_lock_never_touches_protected_items()
+    {
+        var system = _mock.CreateFile(@"Windows\System32\kernel.dll", "kernel");
+
+        var result = await ExecuteAsync(
+            Request([FileItem(system)]) with { Mode = DeleteMode.Permanent, UnlockedItems = [new LockOverride(system, "anything")] });
+
+        Assert.Equal(CleanupOutcome.Skipped, result.Items[0].Outcome);
+        Assert.True(File.Exists(system));
+    }
+
+    [Fact]
+    public async Task A_folder_scan_inside_the_temp_folder_cleans_only_what_was_scanned()
+    {
+        var scanned = Old(_mock.CreateFile(@"Users\me\AppData\Local\Temp\sub\old.tmp", "old"), 3);
+        var outside = Old(_mock.CreateFile(@"Users\me\AppData\Local\Temp\other.tmp", "old"), 3);
+        var settings = AppSettings.Default;
+        var analyzer = new CleanupAnalyzer(_mock.Paths, new ProtectionGuard(_mock.Paths), new FakeSoftwareCatalog(), new FakeRecycleBin(), new FixedTimeProvider(Now), NullLogger<CleanupAnalyzer>.Instance);
+        var analysis = analyzer.BeginAnalysis(settings, offerRecycleBins: false);
+        using var session = new ScanEngine(new DriveDetector(), _mock.Paths, NullLogger<ScanEngine>.Instance)
+            .Start(new ScanRequest { Roots = [_mock.At(@"Users\me\AppData\Local\Temp\sub")], Exclusions = analysis.Exclusions }, analysis, Ct);
+        var report = await analysis.CompleteAsync(await session.Completion.WaitAsync(TimeSpan.FromSeconds(60), Ct), cancellationToken: Ct);
+
+        var result = await ExecuteAsync(new CleanupRequest { Items = report.Candidates.Where(c => c.IsPreselected).ToList(), Mode = DeleteMode.Permanent }, settings);
+
+        Assert.Equal(CleanupOutcome.Deleted, Assert.Single(result.Items).Outcome);
+        Assert.False(File.Exists(scanned));
+        Assert.True(File.Exists(outside));
+        Assert.True(Directory.Exists(_mock.At(@"Users\me\AppData\Local\Temp\sub")));
     }
 
     private CleanupExecutor Executor(IRecycleBinInfo? recycleBinInfo = null) => new(

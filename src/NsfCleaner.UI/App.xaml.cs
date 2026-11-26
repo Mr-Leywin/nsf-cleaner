@@ -1,17 +1,9 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
-using NsfCleaner.Core.Cleanup;
 using NsfCleaner.Core.Config;
-using NsfCleaner.Core.Deletion;
-using NsfCleaner.Core.Drives;
-using NsfCleaner.Core.Paths;
-using NsfCleaner.Core.Protection;
-using NsfCleaner.Core.Scanning;
 using NsfCleaner.UI.Services;
-using NsfCleaner.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Serilog;
 
 namespace NsfCleaner.UI;
@@ -28,6 +20,7 @@ public partial class App : Application
         _paths = AppPaths.CreateDefault();
         ConfigureLogging(_paths);
         RegisterGlobalExceptionHandlers();
+        Helpers.BindingErrorListener.Attach();
 
         _services = ConfigureServices(_paths);
 
@@ -37,7 +30,7 @@ public partial class App : Application
             Environment.OSVersion, Environment.Is64BitProcess, elevation.IsElevated);
 
         // Surface a corrupt or partly invalid settings file early (details are logged by the store).
-        var settings = _services.GetRequiredService<SettingsStore>().Load();
+        var settings = _services.GetRequiredService<SettingsService>().LoadResult;
         if (settings.WasReset || settings.Issues.Count > 0)
         {
             Log.Warning("Settings loaded with {IssueCount} issue(s); reset: {WasReset}", settings.Issues.Count, settings.WasReset);
@@ -58,37 +51,7 @@ public partial class App : Application
 
     private static ServiceProvider ConfigureServices(AppPaths paths)
     {
-        var services = new ServiceCollection();
-
-        services.AddLogging(builder => builder.ClearProviders().AddSerilog(dispose: false));
-        services.AddSingleton(paths);
-
-        // Core
-        services.AddSingleton(sp => SystemPaths.Detect(sp.GetRequiredService<AppPaths>()));
-        services.AddSingleton<ProtectionGuard>();
-        services.AddSingleton<SettingsStore>();
-        services.AddSingleton<DriveDetector>();
-        services.AddSingleton<ScanEngine>();
-        services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IInstalledSoftwareCatalog, InstalledSoftwareCatalog>();
-        services.AddSingleton<IRecycleBinInfo, ShellRecycleBinInfo>();
-        services.AddSingleton<CleanupAnalyzer>();
-        services.AddSingleton<ShellRecycleBin>();
-        services.AddSingleton<IShellRecycleBin>(sp => sp.GetRequiredService<ShellRecycleBin>());
-        services.AddSingleton<CleanupExecutor>();
-
-        services.AddSingleton<IElevationService, ElevationService>();
-        services.AddSingleton<INavigationService, NavigationService>();
-
-        // Sidebar order follows registration order.
-        AddPage<DashboardViewModel>(services);
-        AddPage<ResultsViewModel>(services);
-        AddPage<DiskAnalysisViewModel>(services);
-        AddPage<ExclusionsViewModel>(services);
-        AddPage<HistoryViewModel>(services);
-        AddPage<SettingsViewModel>(services);
-
-        services.AddSingleton<MainViewModel>();
+        var services = AppServices.Create(paths);
         services.AddSingleton<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -96,13 +59,6 @@ public partial class App : Application
             ValidateOnBuild = true,
             ValidateScopes = true,
         });
-    }
-
-    private static void AddPage<TPage>(IServiceCollection services)
-        where TPage : PageViewModel
-    {
-        services.AddSingleton<TPage>();
-        services.AddSingleton<PageViewModel>(sp => sp.GetRequiredService<TPage>());
     }
 
     private static void ConfigureLogging(AppPaths paths)

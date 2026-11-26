@@ -13,9 +13,11 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(
         INavigationService navigation,
         IEnumerable<PageViewModel> pages,
-        IElevationService elevation)
+        IElevationService elevation,
+        DialogHost dialogs)
     {
         _navigation = navigation;
+        Dialogs = dialogs;
         Pages = [.. pages];
         ElevationText = elevation.IsElevated ? "Yönetici modu" : "Standart kullanıcı";
         VersionText = "Sürüm " + GetDisplayVersion();
@@ -28,6 +30,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public IReadOnlyList<PageViewModel> Pages { get; }
+
+    /// <summary>The in-window dialog layer.</summary>
+    public DialogHost Dialogs { get; }
 
     public PageViewModel? CurrentPage
     {

@@ -7,8 +7,8 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="NSF Cleaner"
-        Width="1280" Height="800"
-        MinWidth="960" MinHeight="640"
+        Width="1440" Height="900"
+        MinWidth="1024" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Brush.Background}"
         Foreground="{StaticResource Brush.TextPrimary}"
@@ -16,7 +16,13 @@
         FontSize="14"
         UseLayoutRounding="True">
 
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding Dialogs.Current.CancelCommand}" />
+    </Window.InputBindings>
+
     <Grid>
+    <!-- Page layer: disabled (and so out of keyboard reach) while a dialog is open. -->
+    <Grid IsEnabled="{Binding Dialogs.HasDialog, Converter={StaticResource InverseBool}}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="240" />
             <ColumnDefinition Width="*" />
@@ -64,8 +70,21 @@
 
         <!-- Current page (resolved through the DataTemplates in App.xaml) -->
         <ContentControl Grid.Column="1"
-                        Margin="40,32,40,32"
+                        Margin="40,32,40,24"
                         Focusable="False"
                         Content="{Binding CurrentPage}" />
+    </Grid>
+
+    <!-- Dialog layer -->
+    <Grid Visibility="{Binding Dialogs.HasDialog, Converter={StaticResource BoolToVisibility}}"
+          Background="{StaticResource Brush.Backdrop}">
+        <Border MaxWidth="760" MinWidth="460" Margin="48" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.BorderStrong}"
+                BorderThickness="1" CornerRadius="12" Padding="28,24"
+                KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"
+                KeyboardNavigation.DirectionalNavigation="Contained">
+            <ContentControl Focusable="False" Content="{Binding Dialogs.Current}" />
+        </Border>
+    </Grid>
     </Grid>
 </Window>

@@ -124,7 +124,8 @@ public sealed class CleanupExecutor(
 
                 try
                 {
-                    log?.Append(ItemRecord(result));
+                    var lifted = run.LiftedFor(item.Path);
+                    log?.Append(ItemRecord(result) with { LiftedLocks = lifted.Count == 0 ? null : lifted });
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -207,6 +208,7 @@ public sealed class CleanupExecutor(
         private readonly DateTime _now;
         private readonly HashSet<string> _plannedDuplicates;
         private readonly HashSet<string> _keptCopies;
+        private readonly ILookup<string, string> _lifted;
 
         public Run(CleanupExecutor owner, CleanupRequest request, AppSettings settings, CancellationToken cancellationToken)
         {
@@ -220,6 +222,8 @@ public sealed class CleanupExecutor(
                 settings.Exclusions.ComposeWith(BuiltInExclusions.Create(owner._paths)),
                 new GitRepositoryLocator([owner._paths.UserProfile]));
 
+            _lifted = request.UnlockedItems.ToLookup(o => o.Path, o => o.RuleId, Comparer);
+
             _plannedDuplicates = request.Items
                 .Where(i => i.Category == CleanupCategory.Duplicates)
                 .Select(i => i.Path)
@@ -232,6 +236,9 @@ public sealed class CleanupExecutor(
                 .Select(f => f.Path)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
+
+        /// <summary>Rules whose lock the user lifted for exactly this path.</summary>
+        public IReadOnlyList<string> LiftedFor(string path) => _lifted.Contains(path) ? [.. _lifted[path]] : [];
 
         private bool Permanent(CleanupCandidate item) =>
             _request.Mode == DeleteMode.Permanent || (_request.DeleteCachesPermanently && item.Level <= RiskLevel.Regenerable);
@@ -286,7 +293,7 @@ public sealed class CleanupExecutor(
             }
 
             var path = verdict.CanonicalPath!;
-            if (LockReason(path, isDirectory: false) is { } locked)
+            if (LockReason(item, path, isDirectory: false) is { } locked)
             {
                 return Skipped(item, locked);
             }
@@ -348,7 +355,7 @@ public sealed class CleanupExecutor(
                 return Skipped(item, "Bu bir bağlantı (junction/symlink); hedefine dokunulmaz.");
             }
 
-            if (LockReason(path, isDirectory: true) is { } locked)
+            if (LockReason(item, path, isDirectory: true) is { } locked)
             {
                 return Skipped(item, locked);
             }
@@ -614,8 +621,15 @@ public sealed class CleanupExecutor(
             return survivor ? null : "Grubun kalacak kopyası bulunamadı ya da değişti.";
         }
 
-        private string? LockReason(string path, bool isDirectory) =>
-            _exclusions.GetDeletionLock(path, isDirectory) is { } match ? LockText(match) : null;
+        /// <summary>
+        /// The current lock on the item. A lock the user lifted counts as lifted only for the very
+        /// path they saw: if the item now resolves somewhere else, every lock applies again.
+        /// </summary>
+        private string? LockReason(CleanupCandidate item, string path, bool isDirectory)
+        {
+            var lifted = AreEqual(path, item.Path) ? LiftedFor(item.Path) : [];
+            return _exclusions.GetDeletionLock(path, isDirectory, lifted) is { } match ? LockText(match) : null;
+        }
 
         private static string LockText(ExclusionMatch match) =>
             $"İstisna ile kilitli: {match.Rule.Label ?? match.Rule.Value}.";

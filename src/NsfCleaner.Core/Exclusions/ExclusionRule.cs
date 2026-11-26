@@ -84,4 +84,11 @@ public enum ExclusionMatchType
 public sealed record ExclusionMatch(ExclusionRule Rule, ExclusionMatchType Type)
 {
     public ExclusionMode Mode => Rule.Mode;
+
+    /// <summary>
+    /// The user may lift this lock for a single item: a deletion lock on the item itself. Not
+    /// when the folder merely contains an excluded item (that exclusion is changed instead), and
+    /// never for "skip scanning" rules.
+    /// </summary>
+    public bool CanBeLiftedForItem => Mode == ExclusionMode.LockDeletion && Type != ExclusionMatchType.ContainsExcludedItem;
 }
