@@ -38,6 +38,13 @@ public sealed class CleanupAnalysis : IScanObserver
         "pypa", "dotnet", ".dotnet", "Sun", "Oracle", "Java",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Folders whose subfolders are installed games or programs.</summary>
+    private static readonly FrozenSet<string> GameLibraryFolders = new[]
+    {
+        "XboxGames", "Epic Games", "GOG Games", "GOG Galaxy", "Riot Games", "EA Games", "Ubisoft Game Launcher",
+        "Program Files", "Program Files (x86)",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     [ThreadStatic] private static CleanupAnalysis? t_owner;
     [ThreadStatic] private static FolderNode? t_folder;
     [ThreadStatic] private static FolderContext? t_context;
@@ -65,8 +72,9 @@ public sealed class CleanupAnalysis : IScanObserver
     private readonly ConcurrentDictionary<string, Aggregate> _aggregates = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<FolderNode, ProjectMarkers> _markers = new();
     private readonly ConcurrentDictionary<string, byte> _appRootsWithPrograms = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentQueue<CleanupCandidate> _fileCandidates = new();
-    private readonly ConcurrentQueue<DuplicateInput> _duplicateInputs = new();
+    private readonly ConcurrentDictionary<FolderNode, int> _binaries = new();
+    private readonly ConcurrentQueue<(CleanupCandidate Candidate, FolderNode Folder)> _fileCandidates = new();
+    private readonly ConcurrentQueue<(DuplicateInput Input, FolderNode Folder)> _duplicateInputs = new();
     private readonly ConcurrentQueue<(string Path, long Size, DateTime LastWrite)> _shortcuts = new();
 
     internal CleanupAnalysis(
@@ -125,9 +133,16 @@ public sealed class CleanupAnalysis : IScanObserver
             _markers.AddOrUpdate(file.Folder, marker, (_, existing) => existing | marker);
         }
 
-        if (context.AppRoot is not null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        var binary = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ApplicationTrees.Executable
+            : name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? ApplicationTrees.Library
+            : 0;
+        if (binary != 0)
         {
-            _appRootsWithPrograms.TryAdd(context.AppRoot, 0);
+            _binaries.AddOrUpdate(file.Folder, binary, (_, existing) => existing | binary);
+            if (context.AppRoot is not null && binary == ApplicationTrees.Executable)
+            {
+                _appRootsWithPrograms.TryAdd(context.AppRoot, 0);
+            }
         }
 
         foreach (var rule in context.FileRules)
@@ -208,7 +223,7 @@ public sealed class CleanupAnalysis : IScanObserver
 
         if (hit is { } found)
         {
-            _fileCandidates.Enqueue(new CleanupCandidate
+            _fileCandidates.Enqueue((new CleanupCandidate
             {
                 Path = file.FullPath,
                 Kind = CandidateKind.File,
@@ -220,13 +235,13 @@ public sealed class CleanupAnalysis : IScanObserver
                 FileCount = 1,
                 LastWriteTimeUtc = file.LastWriteTimeUtc,
                 LastAccessTimeUtc = file.LastAccessTimeUtc,
-            });
+            }, file.Folder));
         }
 
         if (file.Length >= _settings.DuplicateMinSizeKb * 1024L
             && !FileTypes.HasExtension(file.Name, ProtectionGuard.ExecutableExtensions))
         {
-            _duplicateInputs.Enqueue(new DuplicateInput(file.FullPath, file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc));
+            _duplicateInputs.Enqueue((new DuplicateInput(file.FullPath, file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc), file.Folder));
         }
     }
 
@@ -290,7 +305,9 @@ public sealed class CleanupAnalysis : IScanObserver
             }
         }
 
-        context.InUserArea = context.AppRoot is null && !IsApplicationContent(path);
+        context.InUserArea = context.AppRoot is null
+            && !IsApplicationContent(path)
+            && !IsOtherProfile(path);
         return context;
     }
 
@@ -306,6 +323,12 @@ public sealed class CleanupAnalysis : IScanObserver
         var depth = relative[0].Equals("Packages", StringComparison.OrdinalIgnoreCase) && relative.Length > 1 ? 2 : 1;
         return Path.Join(root, string.Join('\\', relative, 0, depth));
     }
+
+    /// <summary>Another user's profile, the Default template or Public: not this user's files.</summary>
+    private bool IsOtherProfile(string path) =>
+        _paths.UsersRoot is not null
+        && IsStrictlyUnder(path, _paths.UsersRoot)
+        && (_paths.UserProfile is null || !IsSameOrUnder(path, _paths.UserProfile));
 
     private bool IsApplicationContent(string path)
     {
@@ -343,9 +366,9 @@ public sealed class CleanupAnalysis : IScanObserver
         var clock = Stopwatch.StartNew();
         progress?.Report(new AnalysisProgress(AnalysisStage.Classifying, 0, 1));
 
+        var applications = new ApplicationTrees(_binaries, ContainerFolders(scan));
         var candidates = new List<CleanupCandidate>();
         candidates.AddRange(_aggregates.Values.Select(a => a.ToCandidate()));
-        candidates.AddRange(_fileCandidates);
         candidates.AddRange(RecycleBins(scan));
 
         if (!scan.WasCancelled)
@@ -353,20 +376,27 @@ public sealed class CleanupAnalysis : IScanObserver
             foreach (var root in scan.Roots.Where(r => r.Tree is not null && !r.Tree.HasFlag(FolderFlags.Excluded)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WalkTree(root, candidates);
+                WalkTree(root, candidates, applications);
             }
 
             candidates.AddRange(FindOrphans(scan));
         }
 
+        // Files of installed programs, and files that a folder candidate already covers, are not
+        // offered on their own (nor read for duplicate detection).
+        var covering = CoveringPaths(candidates);
+        bool Offerable(string path, FolderNode folder) => !applications.IsInsideApplication(folder) && !IsCovered(path, covering);
+
+        candidates.AddRange(_fileCandidates.Where(f => Offerable(f.Candidate.Path, f.Folder)).Select(f => f.Candidate));
         candidates.AddRange(BrokenShortcuts(progress, cancellationToken));
+        var duplicateInputs = _duplicateInputs.Where(d => Offerable(d.Input.Path, d.Folder)).Select(d => d.Input).ToList();
 
         var finder = new DuplicateFinder(_logger);
         var groups = new List<DuplicateGroup>();
         var cancelled = false;
         try
         {
-            groups = finder.Find([.. _duplicateInputs], progress, cancellationToken);
+            groups = finder.Find(duplicateInputs, progress, cancellationToken);
             foreach (var group in groups)
             {
                 candidates.AddRange(group.Files.Where(f => !f.IsSuggestedKeeper).Select(f => new CleanupCandidate
@@ -434,7 +464,7 @@ public sealed class CleanupAnalysis : IScanObserver
     }
 
     /// <summary>Build output of inactive projects and empty folders, in one top-down pass.</summary>
-    private void WalkTree(ScanRootResult root, List<CleanupCandidate> candidates)
+    private void WalkTree(ScanRootResult root, List<CleanupCandidate> candidates, ApplicationTrees applications)
     {
         var gitIgnore = new GitIgnoreEvaluator();
         var pending = new Stack<(FolderNode Node, string Path)>();
@@ -443,10 +473,12 @@ public sealed class CleanupAnalysis : IScanObserver
         while (pending.TryPop(out var item))
         {
             var (node, path) = item;
-            if (!IsUserTree(path))
+            if (!IsUserTree(path) || applications.IsApplicationRoot(node))
             {
-                continue;
+                continue; // program and system folders: their structure is not ours to tidy
             }
+
+            var isVolumeRoot = Path.GetPathRoot(path)?.Length == path.Length;
 
             var markers = _markers.GetValueOrDefault(node);
             if (node.Children.Any(c => c.Name.Equals("Assets", StringComparison.OrdinalIgnoreCase))
@@ -465,6 +497,7 @@ public sealed class CleanupAnalysis : IScanObserver
 
                 if (FileTypes.IsBuildOutput(child.Name, markers))
                 {
+                    applications.AddGeneratedTree(child); // even when the project is active: its files are not the user's own
                     if (BuildOutputCandidate(root, node, child, childPath, markers, gitIgnore) is { } output)
                     {
                         candidates.Add(output);
@@ -475,6 +508,11 @@ public sealed class CleanupAnalysis : IScanObserver
 
                 // The outermost old empty folder is listed; a recent or protected one (Documents...)
                 // is looked into, as it may hold old empty folders of its own.
+                if (child.TotalFileCount == 0 && isVolumeRoot)
+                {
+                    continue; // empty folders at a drive's root are usually made by Windows or setup programs (inetpub, PerfLogs...)
+                }
+
                 if (child.TotalFileCount == 0
                     && !child.HasFlag(FolderFlags.InGitRepository)
                     && IsCertainlyEmpty(child, out var lastChange)
@@ -491,6 +529,7 @@ public sealed class CleanupAnalysis : IScanObserver
                         RuleId = "empty-folders",
                         Title = "Boş klasör",
                         LastWriteTimeUtc = lastChange,
+                        SuggestByDefault = false,
                     });
                     continue;
                 }
@@ -582,7 +621,7 @@ public sealed class CleanupAnalysis : IScanObserver
             }
         }
 
-        return !IsApplicationContent(path);
+        return !IsApplicationContent(path) && !IsOtherProfile(path);
     }
 
     private IEnumerable<CleanupCandidate> FindOrphans(ScanResult scan)
@@ -617,7 +656,7 @@ public sealed class CleanupAnalysis : IScanObserver
                     continue;
                 }
 
-                ownership ??= new SoftwareOwnership(_software.GetNames());
+                ownership ??= new SoftwareOwnership(_software.GetNames().Concat(InstalledNamesFromTree(scan)));
                 if (ownership.IsOwned(folder.Name))
                 {
                     continue;
@@ -754,6 +793,89 @@ public sealed class CleanupAnalysis : IScanObserver
     }
 
     /// <summary>
+    /// Game and program names seen in the scanned tree: Steam libraries, Xbox/Epic/GOG/Riot game
+    /// folders and Program Files of every drive. Store games and portable installs are missing
+    /// from the registry's uninstall list; their AppData folders are not leftovers.
+    /// </summary>
+    private static HashSet<string> InstalledNamesFromTree(ScanResult scan)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tree in scan.Roots.Select(r => r.Tree).OfType<FolderNode>())
+        {
+            foreach (var node in tree.EnumerateSubtree())
+            {
+                var isLibrary = (node.Name.Equals("common", StringComparison.OrdinalIgnoreCase)
+                        && node.Parent?.Name.Equals("steamapps", StringComparison.OrdinalIgnoreCase) == true)
+                    || GameLibraryFolders.Contains(node.Name);
+                if (!isLibrary)
+                {
+                    continue;
+                }
+
+                foreach (var child in node.Children)
+                {
+                    names.Add(child.Name);
+                    if (node.Name.StartsWith("Program Files", StringComparison.OrdinalIgnoreCase))
+                    {
+                        names.UnionWith(child.Children.Select(c => c.Name));
+                    }
+                }
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>Folders that hold everything of a kind (drive roots, the profile, Desktop...): never "a program".</summary>
+    private HashSet<FolderNode> ContainerFolders(ScanResult scan)
+    {
+        var paths = new[]
+        {
+            _paths.UsersRoot, _paths.UserProfile, _paths.Desktop, _paths.Documents, _paths.Downloads, _paths.Pictures,
+            _paths.Videos, _paths.Music, _paths.OneDrive, _paths.SavedGames, _paths.LocalAppData, _paths.RoamingAppData,
+            _paths.LocalLowAppData, _paths.ProgramData,
+        }.OfType<string>().ToList();
+
+        var containers = new HashSet<FolderNode>(ReferenceEqualityComparer.Instance);
+        foreach (var tree in scan.Roots.Select(r => r.Tree).OfType<FolderNode>())
+        {
+            if (Path.GetPathRoot(tree.Name)?.Length == tree.Name.Length)
+            {
+                containers.Add(tree);
+            }
+
+            foreach (var path in paths)
+            {
+                if (tree.Find(path) is { } node)
+                {
+                    containers.Add(node);
+                }
+            }
+        }
+
+        return containers;
+    }
+
+    private static HashSet<string> CoveringPaths(IEnumerable<CleanupCandidate> candidates) =>
+        candidates
+            .Where(c => c.Kind == CandidateKind.Folder || (c.Kind == CandidateKind.FolderContents && c.Filter is null))
+            .Select(c => c.Path)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsCovered(string path, HashSet<string> covering)
+    {
+        for (var parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
+        {
+            if (covering.Contains(parent))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// A candidate that deletes a whole folder covers everything inside it, so nothing inside is
     /// listed twice. For the same file, the most specific reason wins (duplicate &gt; old download &gt;
     /// large &gt; unused).
@@ -809,6 +931,72 @@ public sealed class CleanupAnalysis : IScanObserver
     private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
 
     private static string? Join(string? root, string relative) => root is null ? null : Path.Join(root, relative);
+
+    /// <summary>
+    /// Recognises programs installed outside Program Files (games on another drive, portable
+    /// tools, IDEs, msys...) from the scan: a folder holding both an .exe and a .dll is a program
+    /// folder, and so is a folder whose bin/Binaries subfolder is one. Everything inside belongs to the
+    /// program. Projects' build output is treated the same way once the tree walk has recognised it.
+    /// </summary>
+    private sealed class ApplicationTrees(ConcurrentDictionary<FolderNode, int> binaries, HashSet<FolderNode> containers)
+    {
+        public const int Executable = 1;
+        public const int Library = 2;
+
+        private static readonly FrozenSet<string> BinaryFolderNames =
+            new[] { "bin", "bin64", "x64", "Binaries", "Win64" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+        private readonly Dictionary<FolderNode, bool> _roots = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<FolderNode, bool> _inside = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<FolderNode> _generated = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Marks a project's build output (Library, node_modules...): treated like program files.</summary>
+        public void AddGeneratedTree(FolderNode folder) => _generated.Add(folder);
+
+        public bool IsApplicationRoot(FolderNode folder)
+        {
+            if (!_roots.TryGetValue(folder, out var isRoot))
+            {
+                isRoot = !containers.Contains(folder)
+                    && (IsProgramFolder(folder)
+                        || folder.Children.Any(c => BinaryFolderNames.Contains(c.Name) && (IsProgramFolder(c) || c.Children.Any(IsProgramFolder))));
+                _roots[folder] = isRoot;
+            }
+
+            return isRoot;
+        }
+
+        public bool IsInsideApplication(FolderNode folder)
+        {
+            var chain = new List<FolderNode>();
+            var inside = false;
+            for (var node = folder; node is not null; node = node.Parent)
+            {
+                if (_inside.TryGetValue(node, out var known))
+                {
+                    inside = known;
+                    break;
+                }
+
+                chain.Add(node);
+                if (_generated.Contains(node) || IsApplicationRoot(node))
+                {
+                    inside = true;
+                    break;
+                }
+            }
+
+            foreach (var node in chain)
+            {
+                _inside[node] = inside;
+            }
+
+            return inside;
+        }
+
+        private bool IsProgramFolder(FolderNode folder) =>
+            binaries.TryGetValue(folder, out var kinds) && kinds == (Executable | Library);
+    }
 
     private sealed class FolderContext
     {

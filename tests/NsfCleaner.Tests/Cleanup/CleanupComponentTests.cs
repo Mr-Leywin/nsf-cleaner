@@ -123,6 +123,23 @@ public class CleanupComponentTests
         Assert.Equal(target, ShortcutReader.TryReadLocalTarget(shortcut), ignoreCase: true);
     }
 
+    [Fact]
+    public void Reading_shortcuts_and_gitignore_files_leaves_their_last_access_time_alone()
+    {
+        using var temp = new TempDirectory();
+        var shortcut = ShortcutFile.Create(temp.Combine("a.lnk"), @"C:\Tools\app.exe");
+        var gitignore = temp.CreateFile(".gitignore", "bin/\n");
+        var old = DateTime.UtcNow.AddDays(-300);
+        File.SetLastAccessTimeUtc(shortcut, old);
+        File.SetLastAccessTimeUtc(gitignore, old);
+
+        Assert.NotNull(ShortcutReader.TryReadLocalTarget(shortcut));
+        Assert.True(new GitIgnoreEvaluator().IsIgnoredDirectory(temp.Path, temp.Combine("bin")));
+
+        Assert.Equal(old, File.GetLastAccessTimeUtc(shortcut));
+        Assert.Equal(old, File.GetLastAccessTimeUtc(gitignore));
+    }
+
     // ----- .gitignore
 
     [Theory]

@@ -1,9 +1,6 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
-using Microsoft.Win32.SafeHandles;
-using NsfCleaner.Core.Interop;
-using NsfCleaner.Core.Paths;
 
 namespace NsfCleaner.Core.Cleanup;
 
@@ -118,7 +115,7 @@ internal sealed class DuplicateFinder(ILogger logger)
         var buffer = ArrayPool<byte>.Shared.Rent(partialOnly ? PartialBytes : BufferSize);
         try
         {
-            using var handle = Open(file.Path, out var info);
+            using var handle = QuietFile.Open(file.Path, out var info);
             if (handle is null)
             {
                 return Unreadable(file, "could not be opened");
@@ -157,44 +154,6 @@ internal sealed class DuplicateFinder(ILogger logger)
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
-    }
-
-    /// <summary>Read-only, never through a link, and without touching the last-access time.</summary>
-    private static SafeFileHandle? Open(string path, out NativeMethods.ByHandleFileInformation info)
-    {
-        info = default;
-        var extended = PathResolver.ToExtendedPath(path);
-        const uint flags = NativeMethods.FileFlagSequentialScan | NativeMethods.FileFlagOpenReparsePoint;
-
-        var handle = NativeMethods.CreateFileW(extended, NativeMethods.GenericRead | NativeMethods.FileWriteAttributes, NativeMethods.FileShareAll, IntPtr.Zero, NativeMethods.OpenExisting, flags, IntPtr.Zero);
-        var preserveAccessTime = !handle.IsInvalid;
-        if (!preserveAccessTime)
-        {
-            handle.Dispose();
-            handle = NativeMethods.CreateFileW(extended, NativeMethods.GenericRead, NativeMethods.FileShareAll, IntPtr.Zero, NativeMethods.OpenExisting, flags, IntPtr.Zero);
-        }
-
-        if (handle.IsInvalid)
-        {
-            handle.Dispose();
-            return null;
-        }
-
-        if (preserveAccessTime)
-        {
-            var keep = -1L;
-            NativeMethods.SetFileTime(handle, IntPtr.Zero, ref keep, IntPtr.Zero);
-        }
-
-        if (!NativeMethods.GetFileInformationByHandle(handle, out info)
-            || (info.FileAttributes & (uint)FileAttributes.ReparsePoint) != 0
-            || (info.FileAttributes & (uint)FileAttributes.Directory) != 0)
-        {
-            handle.Dispose();
-            return null;
-        }
-
-        return handle;
     }
 
     private HashedFile? Unreadable(DuplicateInput file, string reason)

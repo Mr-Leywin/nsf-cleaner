@@ -64,6 +64,12 @@ public sealed class ProtectionGuardTests : IDisposable
     [InlineData(@"Users\me\AppData\Local\Temp\setup-123\install.log", ProtectionReason.None)]
     [InlineData(@"Users\me\Documents", ProtectionReason.CriticalFolder)]
     [InlineData(@"Users\me\Documents\report.docx", ProtectionReason.None)]
+    // The Default profile is the template of every new user; All Users / Default User are its legacy aliases.
+    [InlineData(@"Users\Default\Desktop", ProtectionReason.SystemProfile)]
+    [InlineData(@"Users\Default\AppData\Local\Temp\x.tmp", ProtectionReason.SystemProfile)]
+    [InlineData(@"Users\All Users\Microsoft\x", ProtectionReason.SystemProfile)]
+    [InlineData(@"Users\Default User\NTUSER.DAT", ProtectionReason.SystemProfile)]
+    [InlineData(@"Users\Defaults\notes.txt", ProtectionReason.None)]
     // NSF Cleaner's own data and executable.
     [InlineData(@"Users\me\AppData\Local\NSF Cleaner", ProtectionReason.ApplicationData)]
     [InlineData(@"Users\me\AppData\Local\NSF Cleaner\history\session.jsonl", ProtectionReason.ApplicationData)]

@@ -75,6 +75,10 @@ public sealed class ProtectionGuard
         ".msi", ".msp", ".msu", ".cat", ".jar", ".bat", ".cmd", ".ps1", ".vbs",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Folders under the users root that are templates or aliases, not anyone's data.</summary>
+    private static readonly FrozenSet<string> SystemProfiles =
+        new[] { "Default", "Default User", "All Users" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     private static readonly FrozenSet<string> AppDataSubfolders =
         new[] { "Local", "LocalLow", "Roaming" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
@@ -295,6 +299,11 @@ public sealed class ProtectionGuard
             {
                 return Deny(ProtectionReason.CriticalFolder, path);
             }
+        }
+
+        if (_usersRoot is not null && IsStrictlyUnder(path, _usersRoot) && SystemProfiles.Contains(PathComparison.RelativeSegments(path, _usersRoot)[0]))
+        {
+            return Deny(ProtectionReason.SystemProfile, path);
         }
 
         if (_usersRoot is not null && IsStrictlyUnder(path, _usersRoot) && IsProfileStructureFolder(PathComparison.RelativeSegments(path, _usersRoot)))

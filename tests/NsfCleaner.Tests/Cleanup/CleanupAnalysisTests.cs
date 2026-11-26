@@ -203,6 +203,70 @@ public class CleanupAnalysisTests
             empty.Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
         Assert.Equal(BuiltInExclusions.PersonalDocumentsId, empty.Single(c => c.Path.EndsWith("EmptyDoc")).Lock!.Rule.Id);
+        Assert.All(empty, c => Assert.False(c.IsPreselected)); // they free no space: offered, never pre-selected
+    }
+
+    [Fact]
+    public async Task Other_profiles_and_the_Default_template_are_not_this_users_files()
+    {
+        using var mock = new MockSystem();
+        Old(mock.CreateDirectory(@"Users\Default\Desktop"), 30);
+        Old(mock.CreateDirectory(@"Users\Public\Downloads\Empty"), 30);
+        Old(mock.CreateDirectory(@"Users\other\Documents\Empty"), 30);
+        mock.CreateFile(@"Users\other\Videos\movie.mkv", new string('x', 4 * 1024 * 1024));
+        Old(mock.CreateDirectory(@"Users\me\Projects\Empty"), 30);
+
+        var report = await AnalyzeAsync(mock, Settings(largeMb: 3));
+
+        Assert.Equal(mock.At(@"Users\me\Projects\Empty"), Assert.Single(report.Candidates, c => c.Category == CleanupCategory.EmptyFolders).Path, ignoreCase: true);
+        Assert.DoesNotContain(report.Candidates, c => c.Category == CleanupCategory.LargeFiles);
+    }
+
+    [Fact]
+    public async Task Programs_installed_outside_Program_Files_are_left_alone()
+    {
+        using var mock = new MockSystem();
+        var big = new string('x', 4 * 1024 * 1024);
+        mock.CreateFile(@"Games\MyGame\MyGame.exe", "exe");
+        mock.CreateFile(@"Games\MyGame\engine.dll", "dll");
+        mock.CreateFile(@"Games\MyGame\Content\Paks\data.pak", big);
+        Old(mock.CreateDirectory(@"Games\MyGame\Content\Movies\Empty"), 30);
+        mock.CreateFile(@"Tools\IDE\bin\ide64.exe", "exe");
+        mock.CreateFile(@"Tools\IDE\bin\jli.dll", "dll");
+        Old(mock.CreateFile(@"Tools\IDE\plugins\lib\compiler.jar", new string('y', 2 * 1024 * 1024)), 300);
+        mock.CreateFile(@"Tools\Engine\Binaries\Win64\Game-Shipping.exe", "exe");
+        mock.CreateFile(@"Tools\Engine\Binaries\Win64\core.dll", "dll");
+        mock.CreateFile(@"Tools\Engine\Content\level.umap", new string('z', 4 * 1024 * 1024));
+        Old(mock.CreateFile(@"Users\me\Downloads\PortableGame\game.exe", "exe"), 60);
+        Old(mock.CreateFile(@"Users\me\Downloads\PortableGame\UnityPlayer.dll", "dll"), 60);
+        Old(mock.CreateFile(@"Users\me\Downloads\setup.exe", "installer"), 60);
+        mock.CreateFile(@"Data\movie.mkv", new string('m', 4 * 1024 * 1024));
+
+        var report = await AnalyzeAsync(mock, Settings(largeMb: 3, staleMb: 1));
+
+        var files = report.Candidates.Where(c => c.Kind == CandidateKind.File).Select(c => c.Path).Order(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(
+            new[] { @"Data\movie.mkv", @"Users\me\Downloads\setup.exe" }.Select(mock.At).Order(StringComparer.OrdinalIgnoreCase),
+            files,
+            StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(report.Candidates, c => c.Category == CleanupCategory.EmptyFolders);
+    }
+
+    [Fact]
+    public async Task Installed_games_found_in_the_scan_keep_their_app_data_from_looking_orphaned()
+    {
+        using var mock = new MockSystem();
+        var twoMb = new string('x', 2 * 1024 * 1024);
+        mock.CreateFile(@"Games\SteamLibrary\steamapps\common\Cool Game\CoolGame.exe", "exe");
+        mock.CreateFile(@"XboxGames\Forza Horizon 4\Content\game.exe", "exe");
+        Old(mock.CreateFile(@"Users\me\AppData\Local\CoolGame\save.dat", twoMb), 200);
+        Old(mock.CreateFile(@"Users\me\AppData\Local\ForzaHorizon4\cache.bin", twoMb), 200);
+        Old(mock.CreateFile(@"Users\me\AppData\Local\GoneGame\save.dat", twoMb), 200);
+
+        var report = await AnalyzeAsync(mock);
+
+        var orphan = Assert.Single(report.Candidates, c => c.Category == CleanupCategory.OrphanedAppData);
+        Assert.Equal(mock.At(@"Users\me\AppData\Local\GoneGame"), orphan.Path, ignoreCase: true);
     }
 
     [Fact]
@@ -271,6 +335,13 @@ public class CleanupAnalysisTests
         near[^1] ^= 0xFF; // same size and same first 64 KB, different end
         Write(mock.At(@"Data\near.bin"), near, ageDays: 5);
         Write(mock.At(@"Users\me\AppData\Local\App\copy.bin"), content, ageDays: 5);
+        mock.CreateFile(@"Projects\Game\Assets\Player.cs.meta", "meta");
+        mock.CreateFile(@"Projects\Game\ProjectSettings\ProjectVersion.txt", "6000");
+        Write(mock.At(@"Projects\Game\Library\PackageCache\copy.bin"), content, ageDays: 5);  // Unity cache of an active project
+        Write(mock.At(@"Games\Launcher\Instances\Pack\saves\World\copy.bin"), content, ageDays: 5); // game save
+        mock.CreateFile(@"Games\Tool\tool.exe", "exe");
+        mock.CreateFile(@"Games\Tool\tool.dll", "dll");
+        Write(mock.At(@"Games\Tool\data\copy.bin"), content, ageDays: 5); // program data
         File.SetLastAccessTimeUtc(b, Now.AddDays(-100));
         var accessBefore = File.GetLastAccessTimeUtc(b);
 

@@ -37,7 +37,7 @@ internal static class FileTypes
         "Program Files", "Program Files (x86)", "Windows", "ProgramData", "WindowsApps", "$Recycle.Bin",
         "steamapps", "SteamLibrary", "Epic Games", "Riot Games", "XboxGames", "GOG Galaxy", "GOG Games",
         "Origin Games", "EA Games", "Ubisoft Game Launcher", "Battle.net",
-        "node_modules", "site-packages", "venv");
+        "node_modules", "site-packages", "venv", "saves", "Instances");
 
     /// <summary>Folders that are always rebuildable caches, wherever they are.</summary>
     public static readonly FrozenSet<string> UniversalBuildCaches = Set("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache");

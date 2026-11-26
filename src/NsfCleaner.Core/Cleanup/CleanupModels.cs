@@ -133,8 +133,14 @@ public sealed record CleanupCandidate
     /// <summary>Can be put on a deletion list right now.</summary>
     public bool IsSelectable => !IsProtected && !IsLocked;
 
+    /// <summary>
+    /// <c>false</c> for safe items that still deserve a look before going (empty folders: they
+    /// free no space and may be deliberate placeholders).
+    /// </summary>
+    public bool SuggestByDefault { get; init; } = true;
+
     /// <summary>Selected by default: safe items and rebuildable caches only, never Level 3.</summary>
-    public bool IsPreselected => IsSelectable && Level <= RiskLevel.Regenerable;
+    public bool IsPreselected => IsSelectable && SuggestByDefault && Level <= RiskLevel.Regenerable;
 }
 
 /// <summary>Files with identical content (same size and SHA-256).</summary>

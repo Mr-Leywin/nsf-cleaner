@@ -49,6 +49,9 @@ public enum ProtectionReason
 
     /// <summary>A folder that contains a protected item.</summary>
     ContainsProtectedItem,
+
+    /// <summary>The Default profile template (copied to every new user) and its legacy aliases.</summary>
+    SystemProfile,
 }
 
 /// <param name="Reason">Why the path is protected, or <see cref="ProtectionReason.None"/>.</param>

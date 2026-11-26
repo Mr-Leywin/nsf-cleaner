@@ -88,25 +88,10 @@ internal sealed class GitIgnoreEvaluator
         }
     }
 
-    private static IgnorePattern[] Load(string file, int baseDepth)
-    {
-        string[] lines;
-        try
-        {
-            if (!File.Exists(file))
-            {
-                return [];
-            }
-
-            lines = File.ReadAllLines(file);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-
-        return lines.Select(line => Parse(line, baseDepth)).OfType<IgnorePattern>().ToArray();
-    }
+    private static IgnorePattern[] Load(string file, int baseDepth) =>
+        QuietFile.ReadAllLines(file) is { } lines
+            ? lines.Select(line => Parse(line, baseDepth)).OfType<IgnorePattern>().ToArray()
+            : [];
 
     internal static IgnorePattern? Parse(string line, int baseDepth)
     {

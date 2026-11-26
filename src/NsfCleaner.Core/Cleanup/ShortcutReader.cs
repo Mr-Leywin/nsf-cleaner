@@ -28,22 +28,8 @@ internal static class ShortcutReader
     internal static Encoding AnsiEncoding { get; } = CreateAnsiEncoding();
 
     /// <summary>The target path, or <c>null</c> when it is not a plain path on a fixed disk.</summary>
-    public static string? TryReadLocalTarget(string shortcutPath)
-    {
-        byte[] data;
-        try
-        {
-            using var stream = new FileStream(shortcutPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            data = new byte[Math.Min(stream.Length, MaxBytes)];
-            stream.ReadExactly(data);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-
-        return TryParseLocalTarget(data);
-    }
+    public static string? TryReadLocalTarget(string shortcutPath) =>
+        QuietFile.ReadPrefix(shortcutPath, MaxBytes) is { } data ? TryParseLocalTarget(data) : null;
 
     public static string? TryParseLocalTarget(ReadOnlySpan<byte> data)
     {
