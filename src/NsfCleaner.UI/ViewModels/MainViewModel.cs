@@ -1,27 +1,35 @@
 using System.ComponentModel;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using NsfCleaner.UI.Services;
 
 namespace NsfCleaner.UI.ViewModels;
 
 /// <summary>Shell view-model: sidebar pages, the current page and status information.</summary>
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
     private readonly INavigationService _navigation;
+    private readonly AdminRestartFlow _admin;
 
     public MainViewModel(
         INavigationService navigation,
         IEnumerable<PageViewModel> pages,
         IElevationService elevation,
-        DialogHost dialogs)
+        DialogHost dialogs,
+        AdminRestartFlow admin,
+        ScanWorkflow workflow,
+        CleanupRunner runner)
     {
         _navigation = navigation;
+        _admin = admin;
         Dialogs = dialogs;
         Pages = [.. pages];
-        ElevationText = elevation.IsElevated ? "Yönetici modu" : "Standart kullanıcı";
+        IsElevated = elevation.IsElevated;
         VersionText = "Sürüm " + GetDisplayVersion();
 
+        workflow.PropertyChanged += (_, _) => RestartElevatedCommand.NotifyCanExecuteChanged();
+        runner.PropertyChanged += (_, _) => RestartElevatedCommand.NotifyCanExecuteChanged();
         _navigation.PropertyChanged += OnNavigationPropertyChanged;
         if (Pages.Count > 0)
         {
@@ -46,9 +54,22 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public string ElevationText { get; }
+    public bool IsElevated { get; }
+
+    public string WindowTitle => IsElevated ? "NSF Cleaner (Yönetici)" : "NSF Cleaner";
+
+    public string ElevationText => IsElevated ? "Yönetici olarak çalışıyor" : "Standart kullanıcı";
 
     public string VersionText { get; }
+
+    /// <summary>Why the last elevation attempt did not happen (declined in UAC, failed).</summary>
+    [ObservableProperty]
+    public partial string? ElevationMessage { get; private set; }
+
+    private bool CanRestartElevated => _admin.CanRestart;
+
+    [RelayCommand(CanExecute = nameof(CanRestartElevated))]
+    private async Task RestartElevatedAsync() => ElevationMessage = await _admin.RunAsync();
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

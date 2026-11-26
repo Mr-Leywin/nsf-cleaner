@@ -9,6 +9,15 @@ namespace NsfCleaner.Core.Config;
 /// </summary>
 public static class SettingsValidator
 {
+    /// <summary>Allowed range of the day thresholds.</summary>
+    public static (int Min, int Max) DaysRange { get; } = (1, 3650);
+
+    /// <summary>Allowed range of the megabyte thresholds.</summary>
+    public static (int Min, int Max) MegabytesRange { get; } = (1, 1_048_576);
+
+    /// <summary>Allowed range of the duplicate size floor in kilobytes.</summary>
+    public static (int Min, int Max) DuplicateKilobytesRange { get; } = (1, 10_485_760);
+
     public static (AppSettings Settings, IReadOnlyList<string> Issues) Normalize(AppSettings? input)
     {
         var issues = new List<string>();
@@ -17,13 +26,13 @@ public static class SettingsValidator
         var scan = input.Scan ?? new ScanSettings();
         scan = scan with
         {
-            LargeFileThresholdMb = Clamp(scan.LargeFileThresholdMb, 1, 1_048_576, "scan.largeFileThresholdMb", issues),
-            OldDownloadAgeDays = Clamp(scan.OldDownloadAgeDays, 1, 3650, "scan.oldDownloadAgeDays", issues),
-            StaleFileAgeDays = Clamp(scan.StaleFileAgeDays, 1, 3650, "scan.staleFileAgeDays", issues),
-            StaleFileMinSizeMb = Clamp(scan.StaleFileMinSizeMb, 1, 1_048_576, "scan.staleFileMinSizeMb", issues),
-            OldLogAgeDays = Clamp(scan.OldLogAgeDays, 1, 3650, "scan.oldLogAgeDays", issues),
-            InactiveProjectAgeDays = Clamp(scan.InactiveProjectAgeDays, 1, 3650, "scan.inactiveProjectAgeDays", issues),
-            DuplicateMinSizeKb = Clamp(scan.DuplicateMinSizeKb, 1, 10_485_760, "scan.duplicateMinSizeKb", issues),
+            LargeFileThresholdMb = Clamp(scan.LargeFileThresholdMb, MegabytesRange, "scan.largeFileThresholdMb", issues),
+            OldDownloadAgeDays = Clamp(scan.OldDownloadAgeDays, DaysRange, "scan.oldDownloadAgeDays", issues),
+            StaleFileAgeDays = Clamp(scan.StaleFileAgeDays, DaysRange, "scan.staleFileAgeDays", issues),
+            StaleFileMinSizeMb = Clamp(scan.StaleFileMinSizeMb, MegabytesRange, "scan.staleFileMinSizeMb", issues),
+            OldLogAgeDays = Clamp(scan.OldLogAgeDays, DaysRange, "scan.oldLogAgeDays", issues),
+            InactiveProjectAgeDays = Clamp(scan.InactiveProjectAgeDays, DaysRange, "scan.inactiveProjectAgeDays", issues),
+            DuplicateMinSizeKb = Clamp(scan.DuplicateMinSizeKb, DuplicateKilobytesRange, "scan.duplicateMinSizeKb", issues),
         };
 
         var cleanup = input.Cleanup ?? new CleanupSettings();
@@ -86,9 +95,9 @@ public static class SettingsValidator
         return (settings, issues);
     }
 
-    private static int Clamp(int value, int min, int max, string name, List<string> issues)
+    private static int Clamp(int value, (int Min, int Max) range, string name, List<string> issues)
     {
-        var clamped = Math.Clamp(value, min, max);
+        var clamped = Math.Clamp(value, range.Min, range.Max);
         if (clamped != value)
         {
             issues.Add($"{name} {value} is out of range; using {clamped}");

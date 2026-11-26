@@ -15,15 +15,18 @@ namespace NsfCleaner.Tests.TestSupport;
 /// The app's real service graph (<see cref="AppServices"/>) over a <see cref="MockSystem"/>
 /// under %TEMP%. Everything that would touch the real machine is replaced: system paths,
 /// the Recycle Bin (a fake that moves items into another temp folder), dialogs (answered by
-/// <see cref="Answer"/>), Explorer, running programs and the drive list.
+/// <see cref="FakeDialogService.Answer"/>), Explorer, running programs, the drive list and the
+/// administrator restart (a fake: tests never start an elevated process or close an app).
 /// </summary>
 internal sealed class UiHarness : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public UiHarness()
+    /// <param name="prepare">Runs on the mock system before any service starts (e.g. to plant a settings file).</param>
+    public UiHarness(Action<MockSystem>? prepare = null)
     {
         Mock = new MockSystem();
+        prepare?.Invoke(Mock);
         Bin = new FakeShellRecycleBin();
         Dialogs = new FakeDialogService();
         Shell = new FakeShellService();
@@ -38,6 +41,7 @@ internal sealed class UiHarness : IDisposable
         services.Replace(ServiceDescriptor.Singleton<IRunningAppsDetector>(new RunningAppsDetector(name => RunningProcesses.Contains(name))));
         services.Replace(ServiceDescriptor.Singleton<IDriveSource>(new FakeDriveSource(Mock.RootPath)));
         services.Replace(ServiceDescriptor.Singleton<IInstalledSoftwareCatalog>(new FakeSoftwareCatalog()));
+        services.Replace(ServiceDescriptor.Singleton<IElevationService>(Elevation));
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         // Small thresholds so tiny mock files show up as large files and duplicates.
@@ -57,6 +61,11 @@ internal sealed class UiHarness : IDisposable
     public FakeShellService Shell { get; }
 
     public FakeRecycleBin RecycleBinInfo { get; set; }
+
+    /// <summary>Set <see cref="FakeElevationService.IsElevated"/> before the first view-model is used.</summary>
+    public FakeElevationService Elevation { get; } = new();
+
+    public AppPaths AppPaths => Get<AppPaths>();
 
     /// <summary>Process names the fake process list reports as running.</summary>
     public HashSet<string> RunningProcesses { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -105,6 +114,10 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? FolderToPick { get; set; }
 
+    public List<string> FoldersToPick { get; } = [];
+
+    public List<string> FilesToPick { get; } = [];
+
     public IEnumerable<T> OfType<T>() => Shown.OfType<T>();
 
     public Task<DialogChoice> ShowAsync(DialogViewModel dialog)
@@ -126,6 +139,10 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? PickFolder(string title) => FolderToPick;
 
+    public IReadOnlyList<string> PickFolders(string title) => [.. FoldersToPick];
+
+    public IReadOnlyList<string> PickFiles(string title) => [.. FilesToPick];
+
     /// <summary>Answers "go ahead" everywhere, ticking acknowledgement boxes.</summary>
     public static DialogChoice Accept(DialogViewModel dialog)
     {
@@ -138,6 +155,23 @@ internal sealed class FakeDialogService : IDialogService
     }
 }
 
+/// <summary>Stands in for the UAC restart: records the attempt, starts nothing, closes nothing.</summary>
+internal sealed class FakeElevationService : IElevationService
+{
+    public bool IsElevated { get; set; }
+
+    public ElevationRestart Result { get; set; } = ElevationRestart.Cancelled;
+
+    public int Attempts { get; private set; }
+
+    public ElevationRestart RestartElevated(out string? error)
+    {
+        Attempts++;
+        error = Result == ElevationRestart.Failed ? "test" : null;
+        return Result;
+    }
+}
+
 internal sealed class FakeShellService : IShellService
 {
     public List<string> Shown { get; } = [];
@@ -145,6 +179,10 @@ internal sealed class FakeShellService : IShellService
     public string? Clipboard { get; private set; }
 
     public int RecycleBinOpened { get; private set; }
+
+    public List<string> OpenedFolders { get; } = [];
+
+    public void OpenFolder(string folder) => OpenedFolders.Add(folder);
 
     public void ShowInExplorer(string path) => Shown.Add(path);
 

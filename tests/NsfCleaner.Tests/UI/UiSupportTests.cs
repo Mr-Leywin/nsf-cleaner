@@ -36,6 +36,15 @@ public class UiSupportTests
         Assert.True(Format.Contains(text, query));
 
     [Fact]
+    public void List_items_read_out_as_words_not_as_type_names()
+    {
+        Assert.Equal("C: diskini analiz et", new NsfCleaner.UI.ViewModels.DriveChoice(@"C:\", "C: diskini analiz et").ToString());
+        Assert.Equal("Kişisel klasörler", new NsfCleaner.UI.ViewModels.Exclusions.RuleGroupHeader("Kişisel klasörler", "x").ToString());
+        Assert.Equal("Boşalan alan: 3 GB", new NsfCleaner.UI.ViewModels.Dialogs.ReportTile("Boşalan alan", "3 GB", "", default).ToString());
+        Assert.Equal("SEVİYE 1 Güvenli", NsfCleaner.UI.ViewModels.RiskLevelInfo.All[0].ToString());
+    }
+
+    [Fact]
     public void Running_programs_are_matched_to_the_caches_being_cleaned()
     {
         var detector = new RunningAppsDetector(name => name is "chrome" or "Discord" or "Code");

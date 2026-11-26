@@ -1,0 +1,238 @@
+<UserControl x:Class="NsfCleaner.UI.Views.DiskAnalysisView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:NsfCleaner.UI.ViewModels"
+             xmlns:da="clr-namespace:NsfCleaner.UI.ViewModels.DiskAnalysis"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:DiskAnalysisViewModel}">
+
+    <UserControl.Resources>
+        <GridLength x:Key="Col.Size">96</GridLength>
+        <GridLength x:Key="Col.Share">150</GridLength>
+        <GridLength x:Key="Col.Count">190</GridLength>
+        <GridLength x:Key="Col.Age">100</GridLength>
+
+        <ContextMenu x:Key="FolderMenu" x:Shared="False">
+            <MenuItem Header="Konumu aç" Command="{Binding Owner.ShowInExplorerCommand}" CommandParameter="{Binding}">
+                <MenuItem.Icon>
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Text="&#xE838;" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem Header="Yolu kopyala" Command="{Binding Owner.CopyPathCommand}" CommandParameter="{Binding}">
+                <MenuItem.Icon>
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Text="&#xE8C8;" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <Separator Visibility="{Binding IsFolder, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="İstisnalara ekle" Visibility="{Binding IsFolder, Converter={StaticResource BoolToVisibility}}">
+                <MenuItem.Icon>
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Text="&#xEA18;" />
+                </MenuItem.Icon>
+                <MenuItem Header="Taramadan tamamen atla" Command="{Binding Owner.SkipFolderCommand}" CommandParameter="{Binding}" />
+                <MenuItem Header="Sadece silmeye karşı kilitle" Command="{Binding Owner.LockFolderCommand}" CommandParameter="{Binding}" />
+            </MenuItem>
+        </ContextMenu>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Button.SecondarySmall}" VerticalAlignment="Top"
+                    Command="{Binding RescanCommand}" ToolTip="Aynı yerleri yeniden tara"
+                    Visibility="{Binding HasTree, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE72C;" />
+                    <TextBlock Text="Yeniden tara" />
+                </StackPanel>
+            </Button>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.PageTitle}" Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,0" Text="{Binding Description}" />
+                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Summary}" ToolTip="{Binding Summary}"
+                           Visibility="{Binding HasTree, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Scan in progress -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12"
+                Visibility="{Binding Workflow.IsRunning, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.GhostSmall}" Margin="12,0,0,0" Content="İptal"
+                            Command="{Binding CancelScanCommand}" />
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Text="{Binding Workflow.ElapsedText}" />
+                    <TextBlock Style="{StaticResource Text.SectionTitle}" Text="{Binding Workflow.StageText}" />
+                </DockPanel>
+                <ProgressBar Margin="0,12,0,0" Value="{Binding Workflow.Percent, Mode=OneWay}"
+                             IsIndeterminate="{Binding Workflow.IsIndeterminate, Mode=OneWay}" AutomationProperties.Name="Tarama ilerlemesi" />
+                <TextBlock Margin="0,8,0,0" FontSize="13" Text="{Binding Workflow.CountersText}" />
+                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Workflow.CurrentPath}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Unreadable locations -->
+        <Border Grid.Row="2" Margin="0,0,0,12" Padding="12,8" CornerRadius="8" BorderThickness="1"
+                Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                Visibility="{Binding ErrorText, Converter={StaticResource HasValueToVisibility}}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Margin="0,0,10,0" Foreground="{StaticResource Brush.Tone.Warning}" Text="&#xE7BA;" />
+                <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding ErrorText}" />
+            </DockPanel>
+        </Border>
+
+        <!-- No analysis yet -->
+        <StackPanel Grid.Row="3" MaxWidth="620" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Style="{StaticResource Text.Icon}" FontSize="40" HorizontalAlignment="Center"
+                       Foreground="{StaticResource Brush.TextMuted}" Text="&#xEDA2;" />
+            <TextBlock Style="{StaticResource Text.SectionTitle}" FontSize="20" Margin="0,16,0,0" HorizontalAlignment="Center"
+                       Text="Henüz analiz yok" />
+            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,20" TextAlignment="Center"
+                       Text="Bir diski veya klasörü analiz et; klasörler büyükten küçüğe, açılıp kapanabilen bir ağaç olarak listelenir. Analiz yalnızca okur, hiçbir şey silmez." />
+            <ItemsControl Focusable="False" ItemsSource="{Binding Drives}" HorizontalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel HorizontalAlignment="Center" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DriveChoice}">
+                        <Button Style="{StaticResource Button.Primary}" Margin="4"
+                                Command="{Binding DataContext.ScanDriveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding Root}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" Text="&#xEDA2;" />
+                                <TextBlock Text="{Binding Text}" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Style="{StaticResource Button.Secondary}" Margin="0,8,0,0" HorizontalAlignment="Center" Command="{Binding ScanFolderCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" Text="&#xE838;" />
+                    <TextBlock Text="Klasör seç…" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- Tree -->
+        <Border Grid.Row="3" CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}" Background="{StaticResource Brush.Background}"
+                Visibility="{Binding HasTree, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <!-- Column headings -->
+                <Grid DockPanel.Dock="Top" Margin="14,10,24,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="{StaticResource Col.Size}" />
+                        <ColumnDefinition Width="{StaticResource Col.Share}" />
+                        <ColumnDefinition Width="{StaticResource Col.Count}" />
+                        <ColumnDefinition Width="{StaticResource Col.Age}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Text="KLASÖR" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" Text="BOYUT" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="16,0,0,0" Text="ÜST KLASÖRDEKİ PAYI" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="12,0,0,0" Text="İÇERİK" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" Text="SON DEĞİŞİKLİK" />
+                </Grid>
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource Brush.Border}" />
+
+                <ListBox Style="{StaticResource ResultsList}" Padding="6,4" ItemsSource="{Binding Rows}"
+                         SelectedItem="{Binding SelectedRow, Mode=TwoWay}" AutomationProperties.Name="Klasör boyut ağacı">
+                    <ListBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding ToggleExpandCommand}" />
+                        <KeyBinding Key="Right" Command="{Binding ExpandCommand}" />
+                        <KeyBinding Key="Left" Command="{Binding CollapseCommand}" />
+                    </ListBox.InputBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type da:FolderRow}">
+                            <Grid MinHeight="40" Margin="4,0,8,0" Background="Transparent" ContextMenu="{StaticResource FolderMenu}">
+                                <Grid.InputBindings>
+                                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding Owner.ToggleExpandCommand}" CommandParameter="{Binding}" />
+                                </Grid.InputBindings>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="{StaticResource Col.Size}" />
+                                    <ColumnDefinition Width="{StaticResource Col.Share}" />
+                                    <ColumnDefinition Width="{StaticResource Col.Count}" />
+                                    <ColumnDefinition Width="{StaticResource Col.Age}" />
+                                </Grid.ColumnDefinitions>
+
+                                <DockPanel Margin="{Binding Depth, Converter={StaticResource TreeIndent}}">
+                                    <Grid DockPanel.Dock="Left" Width="24">
+                                        <ToggleButton Style="{StaticResource Chevron}" IsChecked="{Binding IsExpanded}" AutomationProperties.Name="Genişlet"
+                                                      Visibility="{Binding CanExpand, Converter={StaticResource BoolToVisibility}}" />
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" FontSize="14" Margin="4,0,10,0"
+                                               Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Glyph}" />
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Margin="8,0,0,0" Padding="7,1"
+                                            Background="{StaticResource Brush.Locked.Tint}" BorderBrush="{StaticResource Brush.Locked}"
+                                            Visibility="{Binding HasExclusion, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Style="{StaticResource Text.Pill}" FontSize="10" Foreground="{StaticResource Brush.Locked}"
+                                                   MaxWidth="200" TextTrimming="CharacterEllipsis" Text="{Binding ExclusionText}" />
+                                    </Border>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Margin="8,0,0,0" Padding="7,1"
+                                            Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                                            Visibility="{Binding HasFlag, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Style="{StaticResource Text.Pill}" FontSize="10" Foreground="{StaticResource Brush.Tone.Warning}" Text="{Binding FlagText}" />
+                                    </Border>
+                                    <TextBlock VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" Text="{Binding Name}" ToolTip="{Binding Path}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFolder}" Value="False">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+                                                        <Setter Property="FontStyle" Value="Italic" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsRoot}" Value="True">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="13" FontWeight="SemiBold"
+                                           Text="{Binding SizeText}" />
+                                <DockPanel Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock DockPanel.Dock="Right" Width="44" Margin="8,0,0,0" FontSize="12" TextAlignment="Right"
+                                               Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding PercentText}" />
+                                    <ProgressBar Value="{Binding Percent, Mode=OneWay}" AutomationProperties.Name="Pay" />
+                                </DockPanel>
+                                <TextBlock Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Text.Caption}"
+                                           TextTrimming="CharacterEllipsis" Text="{Binding CountText}" />
+                                <TextBlock Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{StaticResource Text.Caption}"
+                                           Text="{Binding LastChangeText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Status -->
+        <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="8" BorderThickness="1"
+                Background="{StaticResource Brush.Accent.Tint}" BorderBrush="{StaticResource Brush.Accent}"
+                Visibility="{Binding StatusMessage, Converter={StaticResource HasValueToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" FontSize="10" Padding="5"
+                        Command="{Binding DismissStatusCommand}" ToolTip="Kapat" Content="&#xE711;" />
+                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Margin="0,0,10,0" Foreground="{StaticResource Brush.Accent}" Text="&#xE946;" />
+                <TextBlock FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusMessage}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

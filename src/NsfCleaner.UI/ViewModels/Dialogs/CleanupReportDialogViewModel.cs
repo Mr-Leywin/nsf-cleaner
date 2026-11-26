@@ -9,7 +9,11 @@ using NsfCleaner.UI.Services;
 namespace NsfCleaner.UI.ViewModels.Dialogs;
 
 /// <summary>A headline number in a report.</summary>
-public sealed record ReportTile(string Label, string Value, string Caption, DialogTone Tone);
+public sealed record ReportTile(string Label, string Value, string Caption, DialogTone Tone)
+{
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Label}: {Value}";
+}
 
 /// <summary>One item of a cleanup or simulation, as listed in the report.</summary>
 public sealed record CleanupResultRow(
@@ -24,6 +28,9 @@ public sealed record CleanupResultRow(
     public bool HasReason => !string.IsNullOrEmpty(Reason);
 
     public bool IsProblem => Outcome is CleanupOutcome.Skipped or CleanupOutcome.Failed or CleanupOutcome.PartiallyCleaned;
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Name}, {OutcomeText}, {SizeText}";
 }
 
 public enum ReportFilter
@@ -155,25 +162,28 @@ public sealed partial class CleanupReportDialogViewModel : DialogViewModel
         };
     }
 
-    private static List<CleanupResultRow> Order(IEnumerable<CleanupResultRow> rows) =>
+    /// <summary>What happened to an item (or would happen, in a simulation), in Turkish, with its tone.</summary>
+    internal static (string Text, DialogTone Tone) Describe(CleanupOutcome outcome, DeletionMethod method, bool preview) => (outcome, method) switch
+    {
+        (CleanupOutcome.Recycled, _) => ("Geri Dönüşüm Kutusuna taşındı", DialogTone.Success),
+        (CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin) => ("Boşaltıldı", DialogTone.Success),
+        (CleanupOutcome.Deleted, _) => ("Kalıcı olarak silindi", DialogTone.Success),
+        (CleanupOutcome.PartiallyCleaned, _) => ("Kısmen temizlendi", DialogTone.Warning),
+        (CleanupOutcome.WouldClean, DeletionMethod.RecycleBin) => ("Geri Dönüşüm Kutusuna taşınacak", DialogTone.Info),
+        (CleanupOutcome.WouldClean, DeletionMethod.EmptyRecycleBin) => ("Boşaltılacak (kalıcı)", DialogTone.Danger),
+        (CleanupOutcome.WouldClean, _) => ("Kalıcı olarak silinecek", DialogTone.Danger),
+        (CleanupOutcome.Skipped, _) => (preview ? "Atlanacak" : "Atlandı", DialogTone.Warning),
+        _ => (preview ? "Temizlenemeyecek" : "Silinemedi", DialogTone.Danger),
+    };
+
+    internal static List<CleanupResultRow> Order(IEnumerable<CleanupResultRow> rows) =>
         [.. rows.OrderByDescending(r => r.Outcome is CleanupOutcome.Failed or CleanupOutcome.PartiallyCleaned)
             .ThenByDescending(r => r.Outcome == CleanupOutcome.Skipped)];
 
     private static CleanupResultRow Row(CleanupItemResult item, bool preview)
     {
         var candidate = item.Candidate;
-        var (text, tone) = (item.Outcome, item.Method) switch
-        {
-            (CleanupOutcome.Recycled, _) => ("Geri Dönüşüm Kutusuna taşındı", DialogTone.Success),
-            (CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin) => ("Boşaltıldı", DialogTone.Success),
-            (CleanupOutcome.Deleted, _) => ("Kalıcı olarak silindi", DialogTone.Success),
-            (CleanupOutcome.PartiallyCleaned, _) => ("Kısmen temizlendi", DialogTone.Warning),
-            (CleanupOutcome.WouldClean, DeletionMethod.RecycleBin) => ("Geri Dönüşüm Kutusuna taşınacak", DialogTone.Info),
-            (CleanupOutcome.WouldClean, DeletionMethod.EmptyRecycleBin) => ("Boşaltılacak (kalıcı)", DialogTone.Danger),
-            (CleanupOutcome.WouldClean, _) => ("Kalıcı olarak silinecek", DialogTone.Danger),
-            (CleanupOutcome.Skipped, _) => (preview ? "Atlanacak" : "Atlandı", DialogTone.Warning),
-            _ => (preview ? "Temizlenemeyecek" : "Silinemedi", DialogTone.Danger),
-        };
+        var (text, tone) = Describe(item.Outcome, item.Method, preview);
 
         var reason = item.Reason;
         if (item.Failures.Count > 1)

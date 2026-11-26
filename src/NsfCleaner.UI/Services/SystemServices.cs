@@ -26,6 +26,9 @@ public interface IShellService
 
     void OpenRecycleBin();
 
+    /// <summary>Opens a folder in Explorer.</summary>
+    void OpenFolder(string folder);
+
     void CopyToClipboard(string text);
 }
 
@@ -54,6 +57,14 @@ public sealed class ShellService(ILogger<ShellService> logger) : IShellService
     }
 
     public void OpenRecycleBin() => Start("explorer.exe", "shell:RecycleBinFolder");
+
+    public void OpenFolder(string folder)
+    {
+        if (Directory.Exists(folder))
+        {
+            Start("explorer.exe", $"\"{folder}\"");
+        }
+    }
 
     public void CopyToClipboard(string text)
     {

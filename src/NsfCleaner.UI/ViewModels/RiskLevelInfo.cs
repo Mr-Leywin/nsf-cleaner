@@ -5,6 +5,9 @@ namespace NsfCleaner.UI.ViewModels;
 /// <summary>User-facing name and explanation of a <see cref="RiskLevel"/>.</summary>
 public sealed record RiskLevelInfo(RiskLevel Level, string Badge, string Title, string Description)
 {
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Badge} {Title}";
+
     public static IReadOnlyList<RiskLevelInfo> All { get; } =
     [
         new(RiskLevel.Safe, "SEVİYE 1", "Güvenli",

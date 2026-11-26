@@ -78,4 +78,7 @@ public sealed partial class DriveCardViewModel(DriveDescriptor drive, Action sel
     public partial bool IsSelected { get; set; }
 
     partial void OnIsSelectedChanged(bool value) => selectionChanged();
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{DisplayName}, {UsedText}, {UsageText}";
 }

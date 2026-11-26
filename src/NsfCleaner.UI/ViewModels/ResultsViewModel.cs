@@ -39,6 +39,9 @@ public sealed partial class LevelFilterViewModel(ResultsViewModel owner, RiskLev
     public partial bool HasItems { get; set; }
 
     partial void OnIsActiveChanged(bool value) => owner.OnFilterChanged();
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Info.Title} {TotalText}";
 }
 
 /// <summary>
@@ -56,6 +59,8 @@ public sealed partial class ResultsViewModel : PageViewModel
     private readonly IShellService _shell;
     private readonly INavigationService _navigation;
     private readonly TimeProvider _time;
+    private readonly ExclusionEditor _exclusions;
+    private DeleteMode _defaultMode;
 
     private readonly List<LevelHeaderRow> _levels = [];
     private readonly List<LockOverride> _lifted = [];
@@ -74,9 +79,11 @@ public sealed partial class ResultsViewModel : PageViewModel
         IDialogService dialogs,
         IShellService shell,
         INavigationService navigation,
+        ExclusionEditor exclusions,
         TimeProvider time)
     {
         _workflow = workflow;
+        _exclusions = exclusions;
         _settings = settings;
         _paths = paths;
         _guard = guard;
@@ -87,8 +94,9 @@ public sealed partial class ResultsViewModel : PageViewModel
         _time = time;
 
         LevelFilters = [.. RiskLevelInfo.All.Select(info => new LevelFilterViewModel(this, info))];
-        Mode = settings.Current.Cleanup.DefaultMode;
+        Mode = _defaultMode = settings.Current.Cleanup.DefaultMode;
 
+        _settings.Changed += OnSettingsChanged;
         _workflow.Completed += (_, outcome) => Load(outcome);
         _workflow.PropertyChanged += OnBusyChanged;
         _runner.PropertyChanged += OnBusyChanged;
@@ -724,37 +732,36 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     private void AddExclusion(ExclusionKind kind, string value, ExclusionMode mode, string label)
     {
-        var rule = new ExclusionRule { Kind = kind, Value = value, Mode = mode, Label = label };
-        if (!ExclusionRuleValidator.TryNormalizeUserRule(rule, out var normalized, out var error))
-        {
-            StatusMessage = $"İstisna eklenemedi: {error}";
-            return;
-        }
-
-        var existing = _settings.Current.Exclusions.UserRules.FirstOrDefault(r =>
-            r.Kind == normalized.Kind && r.Mode == normalized.Mode && AreEqual(r.Value, normalized.Value));
-        if (existing is not null)
-        {
-            StatusMessage = $"\"{label}\" zaten istisnalarda.";
-            return;
-        }
-
-        try
-        {
-            _settings.Update(s => s with { Exclusions = s.Exclusions with { UserRules = [.. s.Exclusions.UserRules, normalized] } });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            StatusMessage = $"Ayarlar kaydedilemedi: {ex.Message}";
-            return;
-        }
-
         // A new exclusion wins over a lock the user lifted earlier for the same item.
-        _lifted.RemoveAll(o => IsSameOrUnder(o.Path, normalized.Value));
-        ReevaluateLocks();
-        StatusMessage = mode == ExclusionMode.SkipScan
-            ? $"\"{label}\" sonraki taramalarda atlanacak ve silinmeyecek. İstisnalar sayfasından kaldırabilirsin."
-            : $"\"{label}\" artık silinmeye karşı kilitli. İstisnalar sayfasından kaldırabilirsin.";
+        var lifted = _lifted.Where(o => IsSameOrUnder(o.Path, value)).ToList();
+        _lifted.RemoveAll(lifted.Contains);
+
+        var result = _exclusions.Add(kind, value, mode, label);
+        if (!result.Succeeded)
+        {
+            _lifted.AddRange(lifted);
+        }
+
+        StatusMessage = result.Succeeded ? result.Message + " İstisnalar sayfasından değiştirebilirsin." : result.Message;
+    }
+
+    /// <summary>Exclusions or cleanup options changed (here or on another page): locks and the bar follow at once.</summary>
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        var defaultMode = _settings.Current.Cleanup.DefaultMode;
+        if (defaultMode != _defaultMode)
+        {
+            _defaultMode = defaultMode;
+            Mode = defaultMode;
+        }
+
+        if (HasResults)
+        {
+            ReevaluateLocks();
+        }
+
+        OnPropertyChanged(nameof(ModeHint));
+        OnPropertyChanged(nameof(SelectedDeletionText));
     }
 
     /// <summary>Applies the current exclusions and the lifted locks to every listed item.</summary>

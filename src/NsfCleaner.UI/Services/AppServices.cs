@@ -51,6 +51,8 @@ public static class AppServices
         services.AddSingleton<IDriveSource, SystemDriveSource>();
         services.AddSingleton<ScanWorkflow>();
         services.AddSingleton<CleanupRunner>();
+        services.AddSingleton<ExclusionEditor>();
+        services.AddSingleton<AdminRestartFlow>();
 
         // Sidebar order follows registration order.
         AddPage<DashboardViewModel>(services);

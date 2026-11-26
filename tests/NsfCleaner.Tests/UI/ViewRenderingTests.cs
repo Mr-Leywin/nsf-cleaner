@@ -83,6 +83,42 @@ public class ViewRenderingTests
         Assert.Empty(WpfHost.TakeBindingErrors());
     });
 
+    [Fact]
+    public Task Every_page_renders_in_the_window_at_1280_and_1440_without_binding_errors() => WpfHost.RunAsync(async () =>
+    {
+        WpfHost.TakeBindingErrors();
+        using var ui = new UiHarness();
+        Seed(ui);
+        ui.Mock.CreateFile(@"Data\big\a.bin", new string('a', 300_000));
+        ui.Mock.CreateFile(@"Data\small\c.bin", new string('c', 50_000));
+        ui.Mock.CreateDirectory(@"Users\me\Games");
+
+        // A history entry, a user rule and an opened folder, so every page has content.
+        await ui.ScanAsync();
+        ui.Dialogs.Answer = FakeDialogService.Accept;
+        await ui.Results.CleanCommand.ExecuteAsync(null);
+        ui.Get<NsfCleaner.UI.Services.ExclusionEditor>().AddPaths([ui.At(@"Users\me\Games")], Core.Exclusions.ExclusionMode.SkipScan);
+        var disk = ui.Get<NsfCleaner.UI.ViewModels.DiskAnalysisViewModel>();
+        disk.Rows.First(r => r.Name == "Data").IsExpanded = true;
+
+        var window = new NsfCleaner.UI.MainWindow(ui.Main, new ShellRecycleBin());
+        var root = (FrameworkElement)window.Content;
+        window.Content = null;
+        root.DataContext = ui.Main;
+
+        foreach (var width in new[] { 1280, 1440 })
+        {
+            foreach (var page in ui.Main.Pages)
+            {
+                ui.Navigation.NavigateTo(page);
+                WpfHost.Save(WpfHost.Render(root, width - 16, width == 1280 ? 760 : 860), $"page-{page.GetType().Name.Replace("ViewModel", string.Empty)}-{width}");
+            }
+        }
+
+        window.Close();
+        Assert.Empty(WpfHost.TakeBindingErrors());
+    });
+
     private static FrameworkElement Dialog(DialogViewModel dialog) => new Border
     {
         Background = (System.Windows.Media.Brush)Application.Current.FindResource("Brush.Surface"),

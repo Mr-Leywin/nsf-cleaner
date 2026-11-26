@@ -48,8 +48,11 @@ public sealed class DepthToIndentConverter : IValueConverter
 {
     public double Step { get; set; } = 20;
 
+    /// <summary>Depth that gets no indentation (1 in the results list, where level headers are 0).</summary>
+    public int Offset { get; set; } = 1;
+
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        new Thickness(value is int depth ? Math.Max(0, depth - 1) * Step : 0, 0, 0, 0);
+        new Thickness(value is int depth ? Math.Max(0, depth - Offset) * Step : 0, 0, 0, 0);
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();

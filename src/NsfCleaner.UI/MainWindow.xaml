@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:NsfCleaner.UI.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="NSF Cleaner"
+        Title="{Binding WindowTitle}"
         Width="1440" Height="900"
         MinWidth="1024" MinHeight="680"
         WindowStartupLocation="CenterScreen"
@@ -38,15 +38,46 @@
                     <TextBlock Text="Disk analiz ve temizlik" Style="{StaticResource Text.Caption}" Margin="0,2,0,0" />
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,20">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="12"
-                                   Foreground="{StaticResource Brush.TextMuted}"
-                                   Text="&#xEA18;" />
-                        <TextBlock Style="{StaticResource Text.Caption}" Margin="6,0,0,0"
-                                   Text="{Binding ElevationText}" />
-                    </StackPanel>
-                    <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0"
+                <StackPanel DockPanel.Dock="Bottom" Margin="16,12,16,20">
+                    <!-- Who the app runs as, and the one-click way up. -->
+                    <Border Padding="10,8" CornerRadius="8" BorderThickness="1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsElevated}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource Brush.Tone.Warning.Tint}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Tone.Warning}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontSize="13" Text="&#xEA18;">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsElevated}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Tone.Warning}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" Text="{Binding ElevationText}" />
+                            </StackPanel>
+                            <Button Style="{StaticResource Button.GhostSmall}" Margin="-8,4,0,-4" HorizontalAlignment="Left"
+                                    Command="{Binding RestartElevatedCommand}" Content="Yönetici olarak başlat…"
+                                    ToolTip="Uygulamayı yönetici izniyle yeniden açar (UAC)"
+                                    Visibility="{Binding IsElevated, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ElevationMessage}"
+                                       Visibility="{Binding ElevationMessage, Converter={StaticResource HasValueToVisibility}}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Text.Caption}" Margin="8,8,0,0"
                                Text="{Binding VersionText}" />
                 </StackPanel>
 

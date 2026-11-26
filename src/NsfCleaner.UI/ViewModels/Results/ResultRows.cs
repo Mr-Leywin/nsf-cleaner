@@ -112,6 +112,9 @@ public sealed class LevelHeaderRow(ResultsViewModel owner, RiskLevelInfo info) :
     public override IEnumerable<CandidateRow> Leaves => Categories.SelectMany(c => c.Leaves);
 
     public bool IsProtectedLevel => Level == RiskLevel.Protected;
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Info.Badge} {Info.Title}, {TotalSizeText}";
 }
 
 /// <summary>A category inside a level, e.g. "Tarayıcı önbellekleri".</summary>
@@ -149,6 +152,9 @@ public sealed class CategoryRow(ResultsViewModel owner, LevelHeaderRow level, Cl
     public override string CountText => IsDuplicates
         ? $"{Format.Count(Children.Count, "grup")} · {base.CountText}"
         : base.CountText;
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Title}, {TotalSizeText}";
 }
 
 /// <summary>
@@ -210,6 +216,9 @@ public sealed class DuplicateGroupRow : GroupRow
         OnPropertyChanged(nameof(Summary));
     }
 
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"Kopya grubu: {Name}, {Summary}";
+
     private static bool PathEquals(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
 
@@ -231,6 +240,9 @@ public sealed class KeeperRow(ResultsViewModel owner, DuplicateGroupRow? group, 
     public string LastWriteText => Format.DateTime(File.LastWriteTimeUtc);
 
     public string SizeText => Group is null ? string.Empty : Format.Bytes(Group.Group.Size);
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"Kalacak kopya: {Name}";
 }
 
 /// <summary>One cleanup candidate: a file, folder, folder contents or a Recycle Bin.</summary>
@@ -421,6 +433,10 @@ public sealed class CandidateRow : ResultRow
         OnPropertyChanged(nameof(IsSelected));
         return true;
     }
+
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() =>
+        $"{Name}, {SizeText}, {(IsProtected ? "korumalı" : IsLocked ? "kilitli" : IsSelected ? "seçili" : "seçili değil")}";
 
     internal void ShrinkBy(long bytes)
     {

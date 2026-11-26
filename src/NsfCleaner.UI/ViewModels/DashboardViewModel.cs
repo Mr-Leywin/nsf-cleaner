@@ -10,7 +10,11 @@ using NsfCleaner.UI.Services;
 namespace NsfCleaner.UI.ViewModels;
 
 /// <summary>A level total of the last scan on the dashboard.</summary>
-public sealed record LevelSummary(RiskLevelInfo Info, string SizeText, string CountText);
+public sealed record LevelSummary(RiskLevelInfo Info, string SizeText, string CountText)
+{
+    /// <summary>Read by screen readers for this list item.</summary>
+    public override string ToString() => $"{Info.Title}: {SizeText}";
+}
 
 /// <summary>
 /// The start screen: disks with their fill level, the Recycle Bin, open programs that hold

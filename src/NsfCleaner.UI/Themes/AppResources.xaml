@@ -24,6 +24,7 @@
     <conv:HasValueToVisibilityConverter x:Key="NoValueToVisibility" Invert="True" />
     <conv:InverseBoolConverter x:Key="InverseBool" />
     <conv:DepthToIndentConverter x:Key="DepthToIndent" />
+    <conv:DepthToIndentConverter x:Key="TreeIndent" Offset="0" Step="18" />
     <conv:ToneToBrushConverter x:Key="ToneBrush" />
     <conv:ToneToBrushConverter x:Key="ToneTintBrush" Suffix=".Tint" />
     <conv:ToneToGlyphConverter x:Key="ToneGlyph" />
@@ -39,6 +40,18 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ResultsViewModel}">
         <views:ResultsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:DiskAnalysisViewModel}">
+        <views:DiskAnalysisView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ExclusionsViewModel}">
+        <views:ExclusionsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+        <views:HistoryView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+        <views:SettingsView />
     </DataTemplate>
 
     <!-- Dialog view-model → view mapping (shown in the main window's overlay). -->

@@ -30,6 +30,12 @@ public interface IDialogService
 
     /// <summary>The Windows folder picker; <c>null</c> when cancelled.</summary>
     string? PickFolder(string title);
+
+    /// <summary>The Windows folder picker with multiple selection; empty when cancelled.</summary>
+    IReadOnlyList<string> PickFolders(string title);
+
+    /// <summary>The Windows file picker with multiple selection; empty when cancelled.</summary>
+    IReadOnlyList<string> PickFiles(string title);
 }
 
 /// <summary>
@@ -69,6 +75,18 @@ public sealed partial class DialogHost : ObservableObject, IDialogService
     {
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = title, Multiselect = false };
         return picker.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? picker.FolderName : null;
+    }
+
+    public IReadOnlyList<string> PickFolders(string title)
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = title, Multiselect = true };
+        return picker.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? picker.FolderNames : [];
+    }
+
+    public IReadOnlyList<string> PickFiles(string title)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = title, Multiselect = true, CheckFileExists = true };
+        return picker.ShowDialog(System.Windows.Application.Current?.MainWindow) == true ? picker.FileNames : [];
     }
 
     private void OnClosed(object? sender, EventArgs e)
