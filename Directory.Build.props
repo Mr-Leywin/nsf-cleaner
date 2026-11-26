@@ -10,7 +10,7 @@
     <!-- Only ship neutral/English satellite resources from NuGet packages. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
 
-    <Product>Disc Cleaner</Product>
+    <Product>NSF Cleaner</Product>
     <Authors>Osman Barış MEDİNE (Mr Leywin)</Authors>
     <Company>Osman Barış MEDİNE (Mr Leywin)</Company>
     <Copyright>Copyright (c) 2026 Osman Barış MEDİNE (Mr Leywin)</Copyright>
