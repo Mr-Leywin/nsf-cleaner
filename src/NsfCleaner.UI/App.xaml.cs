@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using NsfCleaner.Core.Cleanup;
 using NsfCleaner.Core.Config;
+using NsfCleaner.Core.Deletion;
 using NsfCleaner.Core.Drives;
 using NsfCleaner.Core.Paths;
 using NsfCleaner.Core.Protection;
@@ -72,6 +73,9 @@ public partial class App : Application
         services.AddSingleton<IInstalledSoftwareCatalog, InstalledSoftwareCatalog>();
         services.AddSingleton<IRecycleBinInfo, ShellRecycleBinInfo>();
         services.AddSingleton<CleanupAnalyzer>();
+        services.AddSingleton<ShellRecycleBin>();
+        services.AddSingleton<IShellRecycleBin>(sp => sp.GetRequiredService<ShellRecycleBin>());
+        services.AddSingleton<CleanupExecutor>();
 
         services.AddSingleton<IElevationService, ElevationService>();
         services.AddSingleton<INavigationService, NavigationService>();
