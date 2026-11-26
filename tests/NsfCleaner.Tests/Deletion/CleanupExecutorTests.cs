@@ -66,7 +66,7 @@ public class CleanupExecutorTests : IDisposable
         Assert.Equal((CleanupOutcome.Deleted, DeletionMethod.Permanent, 4L), (second.Items[0].Outcome, second.Items[0].Method, second.Items[0].Bytes));
         Assert.False(File.Exists(recycled));
         Assert.False(File.Exists(deleted));
-        Assert.Single(Directory.GetFiles(_bin.BinPath)); // only the recycled one is recoverable
+        Assert.Equal(1, _bin.ItemCount); // only the recycled one is recoverable
     }
 
     [Fact]
@@ -255,20 +255,60 @@ public class CleanupExecutorTests : IDisposable
     }
 
     [Fact]
-    public async Task The_Recycle_Bin_is_emptied_first_and_only_through_the_shell()
+    public async Task The_Recycle_Bin_is_emptied_first_item_by_item_so_what_this_run_recycles_stays()
     {
+        _bin.Put(_mock.CreateFile(@"Old\x.bin", "12345"));
+        _bin.Put(_mock.CreateFile(@"Old\y.bin", "678"));
         var file = _mock.CreateFile(@"Data\a.bin", "a");
         var root = Path.GetPathRoot(_mock.RootPath)!;
-        var bin = new CleanupCandidate { Path = root, Kind = CandidateKind.RecycleBin, Category = CleanupCategory.RecycleBin, Level = RiskLevel.Safe, RuleId = "recycle-bin", Title = "Geri Dönüşüm Kutusu" };
+        var bin = BinItem(root);
 
-        var dryRun = await ExecuteAsync(Request([FileItem(file), bin]) with { DryRun = true }, recycleBinInfo: new FakeRecycleBin((500, 2)));
+        var dryRun = await ExecuteAsync(Request([FileItem(file), bin]) with { DryRun = true }, recycleBinInfo: new FakeRecycleBin((8, 2)));
         Assert.Empty(_bin.Calls);
+        Assert.Equal(2, _bin.ItemCount);
         Assert.Equal(CleanupOutcome.WouldClean, dryRun.Items.Single(i => i.Candidate.Kind == CandidateKind.RecycleBin).Outcome);
 
-        var result = await ExecuteAsync(Request([FileItem(file), bin]), recycleBinInfo: new FakeRecycleBin((500, 2)));
+        var result = await ExecuteAsync(Request([FileItem(file), bin]), recycleBinInfo: new FakeRecycleBin((8, 2)));
 
-        Assert.Equal(["empty:" + root, "recycle:" + file], _bin.Calls);
+        Assert.Equal(["recycle:" + file], _bin.Calls); // never the shell's all-or-nothing empty
+        Assert.Equal((CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin, 8L, 2L), (result.Items[0].Outcome, result.Items[0].Method, result.Items[0].Bytes, result.Items[0].Files));
+        Assert.Equal(1, _bin.ItemCount); // only what this run recycled
+        Assert.Equal(1, _bin.ChangedNotifications);
+    }
+
+    [Fact]
+    public async Task A_volume_without_a_bin_folder_is_emptied_by_the_shell()
+    {
+        var root = Path.GetPathRoot(_mock.RootPath)!;
+        _bin.HasBinFolder = false;
+
+        var result = await ExecuteAsync(Request([BinItem(root)]), recycleBinInfo: new FakeRecycleBin((500, 2)));
+
+        Assert.Equal(["empty:" + root], _bin.Calls);
         Assert.Equal((CleanupOutcome.Deleted, 500L), (result.Items[0].Outcome, result.Items[0].Bytes));
+    }
+
+    [Fact]
+    public async Task Emptying_the_Recycle_Bin_removes_whole_items_never_follows_links_and_leaves_unknown_files()
+    {
+        _mock.CreateFile(@"Old\folder\a.txt", "aaaa");
+        _mock.CreateFile(@"Old\folder\sub\b.txt", "bb");
+        _bin.Put(_mock.At(@"Old\folder"));
+        var precious = _outside.CreateFile(@"precious\keep.txt", "keep");
+        Junction.Create(Path.Combine(_bin.BinPath, "$RJUNCT"), Path.GetDirectoryName(precious)!);
+        File.WriteAllBytes(Path.Combine(_bin.BinPath, "$IJUNCT"), [2, 0, 0, 0, 0, 0, 0, 0]);
+        var desktopIni = Path.Combine(_bin.BinPath, "desktop.ini");
+        File.WriteAllText(desktopIni, "[.ShellClassInfo]");
+        var stray = Path.Combine(_bin.BinPath, "$RSTRAY.tmp"); // data without a record: may be a recycle in progress
+        File.WriteAllText(stray, "x");
+        var root = Path.GetPathRoot(_mock.RootPath)!;
+
+        var result = await ExecuteAsync(Request([BinItem(root)]), recycleBinInfo: new FakeRecycleBin((6, 2)));
+
+        Assert.Equal((CleanupOutcome.Deleted, 6L, 2L), (result.Items[0].Outcome, result.Items[0].Bytes, result.Items[0].Files));
+        Assert.Equal(0, _bin.ItemCount);
+        Assert.Equal(["$RSTRAY.tmp", "desktop.ini"], Directory.GetFileSystemEntries(_bin.BinPath).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.True(File.Exists(precious)); // the junction went, its target did not
     }
 
     [Fact]
@@ -520,6 +560,7 @@ public class CleanupExecutorTests : IDisposable
         new ProtectionGuard(_mock.Paths),
         _bin,
         recycleBinInfo ?? new FakeRecycleBin(),
+        _bin,
         new FixedTimeProvider(Now),
         NullLogger<CleanupExecutor>.Instance);
 
@@ -527,6 +568,16 @@ public class CleanupExecutorTests : IDisposable
         Executor(recycleBinInfo).ExecuteAsync(request, settings ?? AppSettings.Default, cancellationToken: Ct);
 
     private static CleanupRequest Request(IReadOnlyList<CleanupCandidate> items) => new() { Items = items };
+
+    private static CleanupCandidate BinItem(string root) => new()
+    {
+        Path = root,
+        Kind = CandidateKind.RecycleBin,
+        Category = CleanupCategory.RecycleBin,
+        Level = RiskLevel.Safe,
+        RuleId = "recycle-bin",
+        Title = "Geri Dönüşüm Kutusu",
+    };
 
     private static CleanupCandidate FileItem(string path, RiskLevel level = RiskLevel.Review, CleanupCategory category = CleanupCategory.LargeFiles) => new()
     {

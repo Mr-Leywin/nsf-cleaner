@@ -212,11 +212,13 @@ public sealed partial class CleanupRunner(
         };
         var progress = new Progress<CleanupProgress>(p =>
         {
-            dialog.Fraction = p.ItemsTotal == 0 ? null : (double)p.ItemsDone / p.ItemsTotal;
-            dialog.Detail = $"{Format.Count(p.ItemsDone)} / {Format.Count(p.ItemsTotal)} öğe · {Format.Bytes(p.Bytes)}";
+            dialog.Fraction = p.ItemsTotal == 0 ? null : p.Fraction;
+            dialog.Detail = CleanupProgressText.Overall(p);
+            dialog.CurrentPath = CleanupProgressText.Location(p);
+            dialog.ItemDetail = CleanupProgressText.ItemDetail(p);
             if (!dialog.IsStopping && !dryRun)
             {
-                dialog.Message = p.CurrentItem ?? "Tamamlanıyor…";
+                dialog.Message = CleanupProgressText.Activity(p);
             }
         });
 

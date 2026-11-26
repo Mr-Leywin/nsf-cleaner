@@ -27,7 +27,7 @@ public class ShellRecycleBinIntegrationTests
         var root = Path.GetPathRoot(path)!;
         var before = new ShellRecycleBinInfo().Query(root)?.Items ?? 0;
 
-        var outcomes = new ShellRecycleBin().Recycle([path, folder]);
+        var outcomes = new ShellRecycleBin().Recycle([path, folder], TestContext.Current.CancellationToken);
         try
         {
             Assert.All(outcomes, o => Assert.Equal(RecycleStatus.Recycled, o.Status));

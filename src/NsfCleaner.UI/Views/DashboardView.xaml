@@ -121,8 +121,17 @@
                         <!-- Idle -->
                         <StackPanel Visibility="{Binding Workflow.IsRunning, Converter={StaticResource InverseBoolToVisibility}}">
                             <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Tarama" />
-                            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,16"
+                            <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,12"
                                        Text="Tarama yalnızca okur, hiçbir şey silmez. Sonra bulunanları risk seviyesine göre inceler, neyin silineceğine sen karar verirsin." />
+                            <!-- The longer analyses can be left out; the choice is saved. -->
+                            <WrapPanel Margin="0,0,0,12">
+                                <CheckBox Margin="0,0,22,6" FontSize="13" IsChecked="{Binding FindDuplicates}" Content="Kopya dosyaları ara"
+                                          ToolTip="Aynı boyuttaki dosyaları okuyup içeriklerini karşılaştırır. Dolu bir diskte analizin en uzun bölümüdür; kapatırsan tarama daha çabuk biter." />
+                                <CheckBox Margin="0,0,22,6" FontSize="13" IsChecked="{Binding FindOrphanedAppData}" Content="Kalıntı uygulama verilerini ara"
+                                          ToolTip="Kaldırılmış programlardan kalmış olabilecek uygulama verisi klasörlerini Seviye 3'te (inceleme gerekli) listeler." />
+                            </WrapPanel>
+                            <TextBlock Margin="0,0,0,10" FontSize="12" Foreground="{StaticResource Brush.Tone.Warning}" TextWrapping="Wrap"
+                                       Text="{Binding ScopeMessage}" Visibility="{Binding ScopeMessage, Converter={StaticResource HasValueToVisibility}}" />
                             <WrapPanel>
                                 <Button Style="{StaticResource Button.Primary}" Margin="0,0,8,8" Command="{Binding ScanDrivesCommand}">
                                     <StackPanel Orientation="Horizontal">

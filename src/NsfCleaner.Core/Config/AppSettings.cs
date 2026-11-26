@@ -47,6 +47,15 @@ public sealed record ScanSettings
 
     /// <summary>Smaller files are ignored by duplicate detection.</summary>
     public int DuplicateMinSizeKb { get; init; } = 1024;
+
+    /// <summary>
+    /// Look for duplicate files after the scan. It reads and hashes every file of the same size,
+    /// which is the longest part of the analysis on a full disk.
+    /// </summary>
+    public bool FindDuplicates { get; init; } = true;
+
+    /// <summary>Look for application data left behind by programs that are no longer installed (Level 3).</summary>
+    public bool FindOrphanedAppData { get; init; } = true;
 }
 
 public enum DeleteMode

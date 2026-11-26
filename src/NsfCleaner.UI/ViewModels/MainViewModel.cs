@@ -3,6 +3,7 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NsfCleaner.UI.Services;
+using NsfCleaner.UI.Services.Logging;
 
 namespace NsfCleaner.UI.ViewModels;
 
@@ -11,6 +12,7 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly INavigationService _navigation;
     private readonly AdminRestartFlow _admin;
+    private readonly LogHealth _log;
 
     public MainViewModel(
         INavigationService navigation,
@@ -19,10 +21,12 @@ public sealed partial class MainViewModel : ObservableObject
         DialogHost dialogs,
         AdminRestartFlow admin,
         ScanWorkflow workflow,
-        CleanupRunner runner)
+        CleanupRunner runner,
+        LogHealth log)
     {
         _navigation = navigation;
         _admin = admin;
+        _log = log;
         Dialogs = dialogs;
         Pages = [.. pages];
         IsElevated = elevation.IsElevated;
@@ -30,6 +34,11 @@ public sealed partial class MainViewModel : ObservableObject
 
         workflow.PropertyChanged += (_, _) => RestartElevatedCommand.NotifyCanExecuteChanged();
         runner.PropertyChanged += (_, _) => RestartElevatedCommand.NotifyCanExecuteChanged();
+        _log.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasLogProblem));
+            OnPropertyChanged(nameof(LogProblem));
+        };
         _navigation.PropertyChanged += OnNavigationPropertyChanged;
         if (Pages.Count > 0)
         {
@@ -66,10 +75,19 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ElevationMessage { get; private set; }
 
+    /// <summary>The diagnostic log is not being written where it should be (shown in the sidebar).</summary>
+    public bool HasLogProblem => _log.HasProblem;
+
+    public string? LogProblem => _log.HasProblem ? _log.Problem : null;
+
     private bool CanRestartElevated => _admin.CanRestart;
 
     [RelayCommand(CanExecute = nameof(CanRestartElevated))]
     private async Task RestartElevatedAsync() => ElevationMessage = await _admin.RunAsync();
+
+    /// <summary>Opens Ayarlar, where the log's file and the full reason are shown.</summary>
+    [RelayCommand]
+    private void ShowLogDetails() => _navigation.NavigateTo<SettingsViewModel>();
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

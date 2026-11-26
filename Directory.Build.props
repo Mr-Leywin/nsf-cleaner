@@ -18,6 +18,12 @@
     <!-- Plain "1.0.0" without the commit id: the exe then depends only on the sources, so rewriting
          commit metadata (author e-mail) or renaming the folder does not change the release file. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Release: no Source Link. The SDK adds it by default, and its map in the embedded symbols
+         names the build machine's repository folder (user name included) and the commit, which
+         PathMap does not cover. Without it, and without asking git at all, the exe holds no local
+         path and stays the same for the same sources whatever the commit. -->
+    <EnableSourceLink Condition="'$(Configuration)' == 'Release'">false</EnableSourceLink>
+    <EnableSourceControlManagerQueries Condition="'$(Configuration)' == 'Release'">false</EnableSourceControlManagerQueries>
 
     <Product>NSF Cleaner</Product>
     <Authors>Osman Barış MEDİNE (Mr Leywin)</Authors>

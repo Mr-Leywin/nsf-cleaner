@@ -24,6 +24,7 @@ public sealed class CleanupExecutor(
     ProtectionGuard guard,
     IShellRecycleBin recycleBin,
     IRecycleBinInfo recycleBinInfo,
+    IRecycleBinStorage recycleBinStorage,
     TimeProvider time,
     ILogger<CleanupExecutor> logger)
 {
@@ -32,8 +33,12 @@ public sealed class CleanupExecutor(
     private readonly ProtectionGuard _guard = guard;
     private readonly IShellRecycleBin _recycleBin = recycleBin;
     private readonly IRecycleBinInfo _recycleBinInfo = recycleBinInfo;
+    private readonly IRecycleBinStorage _recycleBinStorage = recycleBinStorage;
     private readonly TimeProvider _time = time;
     private readonly ILogger _logger = logger;
+
+    /// <summary>Numbers in the Turkish reasons ("1.234 öğe") whatever the system language.</summary>
+    private static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
     public async Task<CleanupResult> ExecuteAsync(
         CleanupRequest request,
@@ -49,7 +54,7 @@ public sealed class CleanupExecutor(
     private CleanupResult Execute(CleanupRequest request, AppSettings settings, IProgress<CleanupProgress>? progress, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
-        var run = new Run(this, request, settings, cancellationToken);
+        var run = new Run(this, request, settings, progress, cancellationToken);
 
         // The Recycle Bin is emptied first, so what this run recycles stays recoverable.
         var items = request.Items
@@ -96,7 +101,13 @@ public sealed class CleanupExecutor(
             long bytes = 0;
             foreach (var item in items)
             {
-                progress?.Report(new CleanupProgress(results.Count, items.Count, bytes, item.Path));
+                run.Current = new CleanupProgress(results.Count, items.Count, bytes, item.Path)
+                {
+                    Item = item,
+                    Method = run.MethodOf(item),
+                    ItemTotalBytes = item.Size > 0 ? item.Size : null,
+                };
+                progress?.Report(run.Current);
                 if (cancellationToken.IsCancellationRequested)
                 {
                     cancelled = true;
@@ -110,8 +121,7 @@ public sealed class CleanupExecutor(
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    result = new CleanupItemResult { Candidate = item, Outcome = CleanupOutcome.Skipped, Reason = "İptal edildi." };
-                    cancelled = true;
+                    result = new CleanupItemResult { Candidate = item, Outcome = CleanupOutcome.Skipped, Reason = "İptal edildi.", Interrupted = true };
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
                 {
@@ -119,6 +129,8 @@ public sealed class CleanupExecutor(
                     result = new CleanupItemResult { Candidate = item, Outcome = CleanupOutcome.Failed, Reason = FileDeleter.Describe(ex) };
                 }
 
+                // Stopped inside the item: what was done is recorded below, nothing further starts.
+                cancelled |= result.Interrupted;
                 results.Add(result);
                 bytes += result.Bytes;
 
@@ -203,6 +215,7 @@ public sealed class CleanupExecutor(
     {
         private readonly CleanupExecutor _owner;
         private readonly CleanupRequest _request;
+        private readonly IProgress<CleanupProgress>? _progress;
         private readonly CancellationToken _cancellationToken;
         private readonly ExclusionEvaluator _exclusions;
         private readonly DateTime _now;
@@ -210,10 +223,11 @@ public sealed class CleanupExecutor(
         private readonly HashSet<string> _keptCopies;
         private readonly ILookup<string, string> _lifted;
 
-        public Run(CleanupExecutor owner, CleanupRequest request, AppSettings settings, CancellationToken cancellationToken)
+        public Run(CleanupExecutor owner, CleanupRequest request, AppSettings settings, IProgress<CleanupProgress>? progress, CancellationToken cancellationToken)
         {
             _owner = owner;
             _request = request;
+            _progress = progress;
             _cancellationToken = cancellationToken;
             _now = owner._time.GetUtcNow().UtcDateTime;
 
@@ -237,11 +251,34 @@ public sealed class CleanupExecutor(
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>The item being worked on (what progress inside it is reported against).</summary>
+        public CleanupProgress? Current { get; set; }
+
         /// <summary>Rules whose lock the user lifted for exactly this path.</summary>
         public IReadOnlyList<string> LiftedFor(string path) => _lifted.Contains(path) ? [.. _lifted[path]] : [];
 
+        public DeletionMethod MethodOf(CleanupCandidate item) =>
+            _request.DryRun ? DeletionMethod.None
+            : item.Kind == CandidateKind.RecycleBin ? DeletionMethod.EmptyRecycleBin
+            : Permanent(item) ? DeletionMethod.Permanent
+            : DeletionMethod.RecycleBin;
+
         private bool Permanent(CleanupCandidate item) =>
             _request.Mode == DeleteMode.Permanent || (_request.DeleteCachesPermanently && item.Level <= RiskLevel.Regenerable);
+
+        /// <summary>Passes what was removed inside the current item on to the progress report.</summary>
+        private ItemProgress Track(long? totalBytes = null)
+        {
+            var current = Current;
+            return new ItemProgress(_progress is null || current is null
+                ? null
+                : (files, bytes) => _progress.Report(current with
+                {
+                    ItemFiles = files,
+                    ItemBytes = bytes,
+                    ItemTotalBytes = totalBytes ?? current.ItemTotalBytes,
+                }));
+        }
 
         public CleanupItemResult Process(CleanupCandidate item)
         {
@@ -278,10 +315,55 @@ public sealed class CleanupExecutor(
                 return Done(item, CleanupOutcome.WouldClean, DeletionMethod.EmptyRecycleBin, bin.Size, bin.Items);
             }
 
-            var error = _owner._recycleBin.Empty(item.Path);
-            return error is null
-                ? Done(item, CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin, bin.Size, bin.Items)
-                : new CleanupItemResult { Candidate = item, Outcome = CleanupOutcome.Failed, Method = DeletionMethod.EmptyRecycleBin, Reason = error };
+            var folder = _owner._recycleBinStorage.UserBinFolder(item.Path);
+            if (folder is null)
+            {
+                // No folder of its own to work through (rare): the shell empties it in one call.
+                _owner._logger.LogInformation("Emptying the Recycle Bin of {Root} through the shell: {Items} items, {Bytes} bytes", item.Path, bin.Items, bin.Size);
+                var error = _owner._recycleBin.Empty(item.Path);
+                return error is null
+                    ? Done(item, CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin, bin.Size, bin.Items)
+                    : new CleanupItemResult { Candidate = item, Outcome = CleanupOutcome.Failed, Method = DeletionMethod.EmptyRecycleBin, Reason = error };
+            }
+
+            _owner._logger.LogInformation("Emptying the Recycle Bin of {Root} item by item: {Items} items, {Bytes} bytes", item.Path, bin.Items, bin.Size);
+            var emptied = RecycleBinFolder.Empty(folder, _cancellationToken, Track(bin.Size));
+            _owner._recycleBinStorage.Changed(item.Path);
+            _owner._logger.LogInformation(
+                "Recycle Bin of {Root}: {Removed} items removed, {Left} left, {Bytes} bytes freed, {Failures} failures, stopped: {Stopped}",
+                item.Path, emptied.ItemsRemoved, emptied.ItemsLeft, emptied.Bytes, emptied.Failures.Count, emptied.Cancelled);
+
+            if (emptied.Cancelled)
+            {
+                return new CleanupItemResult
+                {
+                    Candidate = item,
+                    Outcome = emptied.ItemsRemoved > 0 || emptied.Bytes > 0 ? CleanupOutcome.PartiallyCleaned : CleanupOutcome.Skipped,
+                    Method = DeletionMethod.EmptyRecycleBin,
+                    Bytes = emptied.Bytes,
+                    Files = emptied.Files,
+                    Failures = emptied.Failures,
+                    Reason = string.Create(Turkish, $"Durduruldu: {emptied.ItemsRemoved:N0} öğe silindi, {emptied.ItemsLeft:N0} öğe kutuda duruyor."),
+                    Interrupted = true,
+                };
+            }
+
+            if (emptied.Failures.Count > 0 || emptied.ItemsLeft > 0)
+            {
+                var first = emptied.Failures.FirstOrDefault()?.Reason ?? "Bazı öğeler silinemedi.";
+                return new CleanupItemResult
+                {
+                    Candidate = item,
+                    Outcome = emptied.ItemsRemoved > 0 || emptied.Bytes > 0 ? CleanupOutcome.PartiallyCleaned : CleanupOutcome.Failed,
+                    Method = DeletionMethod.EmptyRecycleBin,
+                    Bytes = emptied.Bytes,
+                    Files = emptied.Files,
+                    Failures = emptied.Failures,
+                    Reason = string.Create(Turkish, $"{emptied.ItemsLeft:N0} öğe kutuda kaldı: {first}"),
+                };
+            }
+
+            return Done(item, CleanupOutcome.Deleted, DeletionMethod.EmptyRecycleBin, emptied.Bytes, emptied.Files);
         }
 
         private CleanupItemResult CleanFile(CleanupCandidate item)
@@ -333,7 +415,7 @@ public sealed class CleanupExecutor(
                     : Failed(item, DeletionMethod.Permanent, failures);
             }
 
-            return FromRecycle(item, _owner._recycleBin.Recycle([path])[0], info.Length, 1);
+            return FromRecycle(item, _owner._recycleBin.Recycle([path], _cancellationToken)[0], info.Length, 1);
         }
 
         private CleanupItemResult CleanFolder(CleanupCandidate item)
@@ -374,11 +456,11 @@ public sealed class CleanupExecutor(
 
             if (method == DeletionMethod.RecycleBin)
             {
-                return FromRecycle(item, _owner._recycleBin.Recycle([path])[0], measure.Bytes, measure.Files);
+                return FromRecycle(item, _owner._recycleBin.Recycle([path], _cancellationToken)[0], measure.Bytes, measure.Files);
             }
 
-            var (files, bytes, failures) = FileDeleter.DeleteTree(path, _cancellationToken);
-            return Summarise(item, method, files, bytes, failures, skippedReason: null);
+            var tree = FileDeleter.DeleteTree(path, _cancellationToken, Track(measure.Bytes));
+            return Summarise(item, method, tree.Files, tree.Bytes, tree.Failures, skippedReason: null, tree.Cancelled);
         }
 
         private CleanupItemResult CleanContents(CleanupCandidate item)
@@ -433,16 +515,37 @@ public sealed class CleanupExecutor(
             }
 
             long doneFiles = 0, doneBytes = 0;
+            var interrupted = false;
             var emptied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var progress = Track(units.Sum(u => u.Bytes));
             if (method == DeletionMethod.RecycleBin)
             {
-                var outcomes = _owner._recycleBin.Recycle(units.Select(u => u.Path).ToList());
+                var sizes = new Dictionary<string, (long Files, long Bytes)>(StringComparer.OrdinalIgnoreCase);
+                foreach (var unit in units)
+                {
+                    sizes.TryAdd(unit.Path, (unit.Files, unit.Bytes));
+                }
+
+                var outcomes = _owner._recycleBin.Recycle(
+                    units.Select(u => u.Path).ToList(),
+                    _cancellationToken,
+                    done =>
+                    {
+                        if (done.Status != RecycleStatus.Failed && sizes.TryGetValue(done.Path, out var size))
+                        {
+                            progress.Add(size.Files, size.Bytes);
+                        }
+                    });
                 for (var i = 0; i < units.Count; i++)
                 {
-                    if (outcomes[i].Status == RecycleStatus.Failed)
+                    switch (outcomes[i].Status)
                     {
-                        failures.Add(new CleanupFailure(units[i].Path, outcomes[i].Error ?? "Taşınamadı."));
-                        continue;
+                        case RecycleStatus.Failed:
+                            failures.Add(new CleanupFailure(units[i].Path, outcomes[i].Error ?? "Taşınamadı."));
+                            continue;
+                        case RecycleStatus.Cancelled:
+                            interrupted = true;
+                            continue;
                     }
 
                     doneFiles += units[i].Files;
@@ -454,18 +557,29 @@ public sealed class CleanupExecutor(
             {
                 foreach (var unit in units)
                 {
-                    _cancellationToken.ThrowIfCancellationRequested();
+                    if (_cancellationToken.IsCancellationRequested)
+                    {
+                        interrupted = true;
+                        break;
+                    }
+
                     if (unit.IsDirectory)
                     {
-                        var (files, bytes, unitFailures) = FileDeleter.DeleteTree(unit.Path, _cancellationToken);
-                        doneFiles += files;
-                        doneBytes += bytes;
-                        failures.AddRange(unitFailures);
+                        var tree = FileDeleter.DeleteTree(unit.Path, _cancellationToken, progress);
+                        doneFiles += tree.Files;
+                        doneBytes += tree.Bytes;
+                        failures.AddRange(tree.Failures);
+                        if (tree.Cancelled)
+                        {
+                            interrupted = true;
+                            break;
+                        }
                     }
                     else if (FileDeleter.Try(unit.Path, () => FileDeleter.DeleteFile(unit.Path), failures))
                     {
                         doneFiles += unit.Files;
                         doneBytes += unit.Bytes;
+                        progress.Add(unit.Files, unit.Bytes);
                         emptied.Add(Path.GetDirectoryName(unit.Path)!);
                     }
                 }
@@ -476,7 +590,7 @@ public sealed class CleanupExecutor(
                 RemoveEmptiedFolders(root, emptied);
             }
 
-            return Summarise(item, method, doneFiles, doneBytes, failures, skippedReason);
+            return Summarise(item, method, doneFiles, doneBytes, failures, skippedReason, interrupted);
         }
 
         /// <summary>Folder contents without a filter: each top-level entry is one unit (fewer, larger operations).</summary>
@@ -650,6 +764,14 @@ public sealed class CleanupExecutor(
             {
                 Reason = outcome.Error ?? "Windows öğeyi Geri Dönüşüm Kutusu yerine kalıcı olarak sildi.",
             },
+            RecycleStatus.Cancelled => new CleanupItemResult
+            {
+                Candidate = item,
+                Outcome = CleanupOutcome.Skipped,
+                Method = DeletionMethod.RecycleBin,
+                Reason = "Durduruldu; öğe yerinde duruyor.",
+                Interrupted = true,
+            },
             _ => new CleanupItemResult
             {
                 Candidate = item,
@@ -660,11 +782,35 @@ public sealed class CleanupExecutor(
             },
         };
 
-        private static CleanupItemResult Summarise(CleanupCandidate item, DeletionMethod method, long files, long bytes, List<CleanupFailure> failures, string? skippedReason)
+        private static CleanupItemResult Summarise(
+            CleanupCandidate item,
+            DeletionMethod method,
+            long files,
+            long bytes,
+            List<CleanupFailure> failures,
+            string? skippedReason,
+            bool interrupted = false)
         {
+            var anythingDone = files > 0 || bytes > 0;
+            if (interrupted)
+            {
+                var verb = method == DeletionMethod.RecycleBin ? "taşındı" : "silindi";
+                return new CleanupItemResult
+                {
+                    Candidate = item,
+                    Outcome = anythingDone ? CleanupOutcome.PartiallyCleaned : CleanupOutcome.Skipped,
+                    Method = method,
+                    Bytes = bytes,
+                    Files = files,
+                    Failures = failures,
+                    Reason = anythingDone ? string.Create(Turkish, $"Durduruldu: {files:N0} dosya {verb}, kalanlar yerinde.") : "Durduruldu; öğe yerinde duruyor.",
+                    Interrupted = true,
+                };
+            }
+
             var outcome = failures.Count == 0
                 ? (method == DeletionMethod.RecycleBin ? CleanupOutcome.Recycled : CleanupOutcome.Deleted)
-                : files > 0 || bytes > 0 ? CleanupOutcome.PartiallyCleaned : CleanupOutcome.Failed;
+                : anythingDone ? CleanupOutcome.PartiallyCleaned : CleanupOutcome.Failed;
 
             return new CleanupItemResult
             {

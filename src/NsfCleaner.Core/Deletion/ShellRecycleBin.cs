@@ -12,6 +12,9 @@ public enum RecycleStatus
     DeletedPermanently,
 
     Failed,
+
+    /// <summary>Not touched: the user stopped the cleanup before Windows got to it.</summary>
+    Cancelled,
 }
 
 public readonly record struct RecycleOutcome(string Path, RecycleStatus Status, string? Error = null);
@@ -22,10 +25,17 @@ public interface IShellRecycleBin
     /// <summary>
     /// Moves items to the Recycle Bin. Never deletes permanently on its own: an item Windows
     /// would not recycle (no Recycle Bin on the drive, too large...) is refused and reported.
+    /// A stop request ends the operation at the next item Windows reports; the items it did not
+    /// reach come back as <see cref="RecycleStatus.Cancelled"/>.
     /// </summary>
-    IReadOnlyList<RecycleOutcome> Recycle(IReadOnlyList<string> paths);
+    /// <param name="itemDone">Called as each item is finished (on the operation's thread).</param>
+    IReadOnlyList<RecycleOutcome> Recycle(IReadOnlyList<string> paths, CancellationToken cancellationToken = default, Action<RecycleOutcome>? itemDone = null);
 
-    /// <summary>Empties the Recycle Bin of a volume. Returns <c>null</c> on success, otherwise the error.</summary>
+    /// <summary>
+    /// Empties the Recycle Bin of a volume in one shell call (no progress, cannot be stopped).
+    /// Used only where the bin has no folder of its own to work through item by item.
+    /// Returns <c>null</c> on success, otherwise the error.
+    /// </summary>
     string? Empty(string volumeRoot);
 }
 
@@ -43,13 +53,19 @@ public sealed class ShellRecycleBin : IShellRecycleBin
     /// <summary>Owner for any dialog Windows still shows (set by the UI to its main window).</summary>
     public IntPtr OwnerWindow { get; set; }
 
-    public IReadOnlyList<RecycleOutcome> Recycle(IReadOnlyList<string> paths)
+    public IReadOnlyList<RecycleOutcome> Recycle(IReadOnlyList<string> paths, CancellationToken cancellationToken = default, Action<RecycleOutcome>? itemDone = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var outcomes = new List<RecycleOutcome>(paths.Count);
         foreach (var batch in paths.Chunk(BatchSize))
         {
-            outcomes.AddRange(RunOnStaThread(() => RecycleBatch(batch)));
+            if (cancellationToken.IsCancellationRequested)
+            {
+                outcomes.AddRange(batch.Select(p => new RecycleOutcome(p, RecycleStatus.Cancelled)));
+                continue;
+            }
+
+            outcomes.AddRange(RunOnStaThread(() => RecycleBatch(batch, cancellationToken, itemDone)));
         }
 
         return outcomes;
@@ -58,10 +74,10 @@ public sealed class ShellRecycleBin : IShellRecycleBin
     public string? Empty(string volumeRoot)
     {
         var result = RunOnStaThread(() => SHEmptyRecycleBinW(OwnerWindow, volumeRoot, SherbNoConfirmation | SherbNoProgressUi | SherbNoSound));
-        return result >= 0 || result == RecycleBinAlreadyEmpty ? null : Marshal.GetExceptionForHR(result)?.Message ?? $"0x{result:X8}";
+        return result >= 0 || result == RecycleBinAlreadyEmpty ? null : FileDeleter.DescribeShellResult(result);
     }
 
-    private List<RecycleOutcome> RecycleBatch(string[] paths)
+    private List<RecycleOutcome> RecycleBatch(string[] paths, CancellationToken cancellationToken, Action<RecycleOutcome>? itemDone)
     {
         var outcomes = new Dictionary<string, RecycleOutcome>(StringComparer.OrdinalIgnoreCase);
         var pending = paths.ToList();
@@ -69,7 +85,7 @@ public sealed class ShellRecycleBin : IShellRecycleBin
         // A refused item cancels the rest of its operation, so the remainder is retried without it.
         while (pending.Count > 0)
         {
-            var sink = new RecycleSink();
+            var sink = new RecycleSink(cancellationToken, itemDone);
             var operation = (IFileOperation)Activator.CreateInstance(Type.GetTypeFromCLSID(FileOperationClassId, throwOnError: true)!)!;
             var queued = new List<string>();
             int result;
@@ -128,6 +144,10 @@ public sealed class ShellRecycleBin : IShellRecycleBin
                 {
                     outcomes[path] = new RecycleOutcome(path, RecycleStatus.Recycled);
                 }
+                else if (sink.Aborted)
+                {
+                    outcomes[path] = new RecycleOutcome(path, RecycleStatus.Cancelled);
+                }
                 else
                 {
                     retry.Add(path);
@@ -151,7 +171,7 @@ public sealed class ShellRecycleBin : IShellRecycleBin
     }
 
     private static string Describe(int result) =>
-        result >= 0 ? "Windows öğeyi işlemedi." : Marshal.GetExceptionForHR(result)?.Message ?? $"0x{result:X8}";
+        result >= 0 ? "Windows öğeyi işlemedi." : FileDeleter.DescribeShellResult(result);
 
     private static T RunOnStaThread<T>(Func<T> work)
     {
@@ -180,20 +200,28 @@ public sealed class ShellRecycleBin : IShellRecycleBin
         return result;
     }
 
-    /// <summary>Vetoes any delete that would not go to the Recycle Bin and records each outcome.</summary>
+    /// <summary>
+    /// Vetoes any delete that would not go to the Recycle Bin, records each outcome, and ends the
+    /// operation as soon as the user asks to stop: every callback the shell makes while it works
+    /// (including progress updates during a large folder) answers E_ABORT then, which cancels the
+    /// operation and everything still pending in it.
+    /// </summary>
     [ComVisible(true)]
     [ClassInterface(ClassInterfaceType.None)]
-    internal sealed class RecycleSink : IFileOperationProgressSink
+    internal sealed class RecycleSink(CancellationToken cancellationToken = default, Action<RecycleOutcome>? itemDone = null) : IFileOperationProgressSink
     {
         public HashSet<string> Refused { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<string, RecycleOutcome> Completed { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The operation was ended because the user asked to stop.</summary>
+        public bool Aborted { get; private set; }
+
         public int PreDeleteItem(uint dwFlags, IShellItem psiItem)
         {
             if (IsHeadedForRecycleBin(dwFlags))
             {
-                return 0;
+                return Continue();
             }
 
             if (PathOf(psiItem) is { } path)
@@ -208,39 +236,53 @@ public sealed class ShellRecycleBin : IShellRecycleBin
         {
             if (PathOf(psiItem) is { } path)
             {
-                Completed[path] = hrDelete < 0
+                var outcome = hrDelete < 0
                     ? new RecycleOutcome(path, RecycleStatus.Failed, Describe(hrDelete))
                     : psiNewlyCreated is not null
                         ? new RecycleOutcome(path, RecycleStatus.Recycled)
                         : new RecycleOutcome(path, RecycleStatus.DeletedPermanently, "Windows öğeyi Geri Dönüşüm Kutusu yerine kalıcı olarak sildi.");
+                Completed[path] = outcome;
+                itemDone?.Invoke(outcome);
             }
 
-            return 0;
+            return Continue();
         }
 
         internal static bool IsHeadedForRecycleBin(uint flags) => (flags & TsfDeleteRecycleIfPossible) != 0;
 
-        public int StartOperations() => 0;
+        /// <summary>S_OK, or E_ABORT once the user asked to stop.</summary>
+        internal int Continue()
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                return 0;
+            }
+
+            Aborted = true;
+            return ErrorAborted;
+        }
+
+        public int StartOperations() => Continue();
 
         public int FinishOperations(int hrResult) => 0;
 
-        public int PreRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName) => 0;
+        public int PreRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName) => Continue();
 
-        public int PostRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName, int hrRename, IShellItem psiNewlyCreated) => 0;
+        public int PostRenameItem(uint dwFlags, IShellItem psiItem, string pszNewName, int hrRename, IShellItem psiNewlyCreated) => Continue();
 
-        public int PreMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => 0;
+        public int PreMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => Continue();
 
-        public int PostMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrMove, IShellItem psiNewlyCreated) => 0;
+        public int PostMoveItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrMove, IShellItem psiNewlyCreated) => Continue();
 
-        public int PreCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => 0;
+        public int PreCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName) => Continue();
 
-        public int PostCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrCopy, IShellItem psiNewlyCreated) => 0;
+        public int PostCopyItem(uint dwFlags, IShellItem psiItem, IShellItem psiDestinationFolder, string pszNewName, int hrCopy, IShellItem psiNewlyCreated) => Continue();
 
-        public int PreNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName) => 0;
+        public int PreNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName) => Continue();
 
-        public int PostNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName, string pszTemplateName, uint dwFileAttributes, int hrNew, IShellItem psiNewItem) => 0;
+        public int PostNewItem(uint dwFlags, IShellItem psiDestinationFolder, string pszNewName, string pszTemplateName, uint dwFileAttributes, int hrNew, IShellItem psiNewItem) => Continue();
 
-        public int UpdateProgress(uint iWorkTotal, uint iWorkSoFar) => 0;
+        public int UpdateProgress(uint iWorkTotal, uint iWorkSoFar) => Continue();
 
         public int ResetTimer() => 0;
 

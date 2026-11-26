@@ -5,6 +5,7 @@ using NsfCleaner.Core.Drives;
 using NsfCleaner.Core.Paths;
 using NsfCleaner.Core.Protection;
 using NsfCleaner.Core.Scanning;
+using NsfCleaner.UI.Services.Logging;
 using NsfCleaner.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,13 +19,15 @@ namespace NsfCleaner.UI.Services;
 /// </summary>
 public static class AppServices
 {
-    public static ServiceCollection Create(AppPaths paths)
+    /// <param name="logHealth">State of the log file (the app's); tests get one that reports no file logging.</param>
+    public static ServiceCollection Create(AppPaths paths, LogHealth? logHealth = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var services = new ServiceCollection();
 
         services.AddLogging(builder => builder.ClearProviders().AddSerilog(dispose: false));
         services.AddSingleton(paths);
+        services.AddSingleton(logHealth ?? new LogHealth());
 
         // Core
         services.AddSingleton(sp => SystemPaths.Detect(sp.GetRequiredService<AppPaths>()));
@@ -38,6 +41,7 @@ public static class AppServices
         services.AddSingleton<CleanupAnalyzer>();
         services.AddSingleton<ShellRecycleBin>();
         services.AddSingleton<IShellRecycleBin>(sp => sp.GetRequiredService<ShellRecycleBin>());
+        services.AddSingleton<IRecycleBinStorage, WindowsRecycleBinStorage>();
         services.AddSingleton<CleanupExecutor>();
 
         // UI services

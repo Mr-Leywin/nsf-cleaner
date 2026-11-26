@@ -136,7 +136,8 @@ public sealed partial class CleanupReportDialogViewModel : DialogViewModel
         var freed = result.Items.Where(i => i.Method is DeletionMethod.Permanent or DeletionMethod.EmptyRecycleBin).Sum(i => i.Bytes);
         var recycled = result.Items.Where(i => i.Method == DeletionMethod.RecycleBin).Sum(i => i.Bytes);
         var skipped = result.Items.Count(i => i.Outcome == CleanupOutcome.Skipped);
-        var failed = result.Items.Count(i => i.Outcome is CleanupOutcome.Failed or CleanupOutcome.PartiallyCleaned);
+        // An item stopped half way was not a failure: the user asked for it.
+        var failed = result.Items.Count(i => !i.Interrupted && i.Outcome is CleanupOutcome.Failed or CleanupOutcome.PartiallyCleaned);
 
         var subtitle = result.Cancelled
             ? "Temizlik durduruldu. Durdurulmadan önce işlenen öğeler aşağıda."
@@ -183,7 +184,9 @@ public sealed partial class CleanupReportDialogViewModel : DialogViewModel
     private static CleanupResultRow Row(CleanupItemResult item, bool preview)
     {
         var candidate = item.Candidate;
-        var (text, tone) = Describe(item.Outcome, item.Method, preview);
+        var (text, tone) = item.Interrupted
+            ? (item.Outcome == CleanupOutcome.PartiallyCleaned ? "Durduruldu · kısmen temizlendi" : "Durduruldu", DialogTone.Warning)
+            : Describe(item.Outcome, item.Method, preview);
 
         var reason = item.Reason;
         if (item.Failures.Count > 1)

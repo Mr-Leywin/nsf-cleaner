@@ -281,7 +281,9 @@ public class CleanupFlowTests : IDisposable
     [Fact]
     public async Task Emptying_the_Recycle_Bin_from_the_dashboard_asks_for_the_strong_confirmation()
     {
-        _ui.RecycleBinInfo = new FakeRecycleBin((12_345, 3));
+        _ui.Bin.Put(TempFile);
+        _ui.Bin.Put(BigDownload);
+        _ui.RecycleBinInfo = new FakeRecycleBin((12_345, 2));
         _ = _ui.Main;
         Assert.True(_ui.Dashboard.HasRecycleBinItems);
 
@@ -290,12 +292,18 @@ public class CleanupFlowTests : IDisposable
         var danger = Assert.Single(Dialogs.OfType<MessageDialogViewModel>());
         Assert.Equal(DialogTone.Danger, danger.Tone);
         Assert.Contains(danger.Bullets, b => b.Contains("Geri Dönüşüm Kutusu boşaltılır", StringComparison.Ordinal));
-        Assert.Empty(_ui.Bin.Calls);
+        Assert.Equal(2, _ui.Bin.ItemCount);
 
         Dialogs.Answer = FakeDialogService.Accept;
         await _ui.Dashboard.EmptyRecycleBinCommand.ExecuteAsync(null);
 
-        Assert.Equal(["empty:" + _ui.Mock.RootPath], _ui.Bin.Calls); // the fake bin; the real one is never touched
+        // The fake bin's folder was emptied item by item; the real Recycle Bin is never touched.
+        Assert.Equal(0, _ui.Bin.ItemCount);
+        Assert.Empty(_ui.Bin.Calls);
+        var progress = Assert.Single(Dialogs.OfType<ProgressDialogViewModel>());
+        Assert.Equal("Temizleniyor", progress.Title);
+        var report = Assert.Single(Dialogs.OfType<CleanupReportDialogViewModel>());
+        Assert.Equal("Temizlik tamamlandı", report.Title);
     }
 
     [Fact]

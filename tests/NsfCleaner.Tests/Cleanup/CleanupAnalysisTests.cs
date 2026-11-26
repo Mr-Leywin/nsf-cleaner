@@ -509,6 +509,28 @@ public class CleanupAnalysisTests
         Assert.DoesNotContain(report.Candidates, c => c.Category == CleanupCategory.TempFiles);
     }
 
+    [Fact]
+    public async Task Duplicate_and_leftover_searches_can_be_left_out_of_the_scan()
+    {
+        using var mock = new MockSystem();
+        var twoMb = new string('x', 2 * 1024 * 1024);
+        Old(mock.CreateFile(@"Users\me\AppData\Local\GoneGame\save.dat", twoMb), 200);
+        mock.CreateFile(@"Data\a\copy.bin", new string('c', 4096));
+        mock.CreateFile(@"Data\b\copy.bin", new string('c', 4096));
+
+        var full = await AnalyzeAsync(mock, Settings(duplicateKb: 1));
+        Assert.Single(full.DuplicateGroups);
+        Assert.Contains(full.Candidates, c => c.Category == CleanupCategory.OrphanedAppData);
+
+        var narrow = await AnalyzeAsync(mock, Settings(duplicateKb: 1) with
+        {
+            Scan = new ScanSettings { DuplicateMinSizeKb = 1, FindDuplicates = false, FindOrphanedAppData = false },
+        });
+
+        Assert.Empty(narrow.DuplicateGroups);
+        Assert.DoesNotContain(narrow.Candidates, c => c.Category is CleanupCategory.Duplicates or CleanupCategory.OrphanedAppData);
+    }
+
     private static async Task<CleanupReport> AnalyzeAsync(
         MockSystem mock,
         AppSettings? settings = null,

@@ -39,6 +39,22 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="16,12,16,20">
+                    <!-- The diagnostic log is not where it should be: said at once, not found out later. -->
+                    <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="8" BorderThickness="1"
+                            Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                            Visibility="{Binding HasLogProblem, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{StaticResource Brush.Tone.Warning}" Text="&#xE7BA;" />
+                                <TextBlock Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" Text="Günlük sorunu" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding LogProblem}" />
+                            <Button Style="{StaticResource Button.GhostSmall}" Margin="-8,4,0,-4" HorizontalAlignment="Left"
+                                    Command="{Binding ShowLogDetailsCommand}" Content="Ayrıntılar"
+                                    ToolTip="Ayarlar'da günlüğün nereye yazıldığını ve nedenini göster" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Who the app runs as, and the one-click way up. -->
                     <Border Padding="10,8" CornerRadius="8" BorderThickness="1">
                         <Border.Style>

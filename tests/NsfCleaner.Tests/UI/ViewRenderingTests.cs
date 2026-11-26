@@ -53,6 +53,23 @@ public class ViewRenderingTests
             WpfHost.Render(results, 1240, 900);
         }
 
+        // The duplicates bar with a location rule, a copy with its "Sakla" button and the details' actions.
+        foreach (var filter in ui.Results.LevelFilters.Where(f => f.Info.Level != RiskLevel.Review))
+        {
+            filter.IsActive = false; // only Level 3, so the copies are in view
+        }
+
+        ui.Results.SelectDuplicateRuleCommand.Execute(KeeperRuleOption.All.Single(o => o.Rule == KeeperRule.DeleteInLocation));
+        ui.Results.DuplicateLocation = ui.At(@"Users\me\Downloads");
+        ui.Results.SelectedRow = ui.Results.AllLeaves.First(l => l.IsDuplicateCopy);
+        WpfHost.Save(WpfHost.Render(results, 1240, 900), "results-duplicates");
+        ui.Results.SelectedRow = ui.Results.Rows.OfType<DuplicateGroupRow>().First();
+        WpfHost.Save(WpfHost.Render(results, 1240, 900), "results-duplicate-group");
+        foreach (var filter in ui.Results.LevelFilters)
+        {
+            filter.IsActive = true;
+        }
+
         // Dialogs, through the same data templates the app uses.
         var danger = new MessageDialogViewModel
         {
@@ -68,7 +85,23 @@ public class ViewRenderingTests
 
         var dryRun = await new CleanupExecutorForPreview(ui).RunAsync();
         WpfHost.Save(WpfHost.Render(Dialog(CleanupReportDialogViewModel.ForPreview(dryRun, null)), 860, 760), "dialog-preview");
-        WpfHost.Save(WpfHost.Render(Dialog(new ProgressDialogViewModel { Title = "Temizleniyor", Message = @"C:\Users\me\AppData\Local\Temp", Fraction = 0.4, Detail = "4 / 10 öğe · 1,2 GB" }), 640, 220), "dialog-progress");
+        WpfHost.Save(WpfHost.Render(Dialog(new ProgressDialogViewModel
+        {
+            Title = "Temizleniyor",
+            Message = "C: Geri Dönüşüm Kutusu boşaltılıyor",
+            ItemDetail = "Bu öğede 12.345 dosya silindi · 3,2 GB / 10,4 GB",
+            Fraction = 0.03,
+            Detail = "0 / 45 öğe · 3,2 GB",
+        }), 640, 240), "dialog-progress");
+        WpfHost.Save(WpfHost.Render(Dialog(new ProgressDialogViewModel
+        {
+            Title = "Temizleniyor",
+            Message = "Kalıcı olarak siliniyor: node_modules",
+            CurrentPath = @"C:\Users\me\Projects\site\node_modules",
+            ItemDetail = "Bu öğede 8.120 dosya silindi · 210 MB / 512 MB",
+            Fraction = 0.5,
+            Detail = "4 / 10 öğe · 1,2 GB",
+        }), 640, 240), "dialog-progress-folder");
 
         // The whole window: sidebar, the results page and a dialog in the overlay above it.
         var window = new NsfCleaner.UI.MainWindow(ui.Main, new ShellRecycleBin());
@@ -100,6 +133,17 @@ public class ViewRenderingTests
         ui.Get<NsfCleaner.UI.Services.ExclusionEditor>().AddPaths([ui.At(@"Users\me\Games")], Core.Exclusions.ExclusionMode.SkipScan);
         var disk = ui.Get<NsfCleaner.UI.ViewModels.DiskAnalysisViewModel>();
         disk.Rows.First(r => r.Name == "Data").IsExpanded = true;
+
+        // A log written to the fallback folder (the sidebar warns, Ayarlar explains), a duplicate
+        // copy selected for the details pane and a location rule in the duplicates bar.
+        ui.Get<NsfCleaner.UI.Services.Logging.LogHealth>().Report(
+            NsfCleaner.UI.Services.Logging.LogHealthState.Fallback,
+            ui.At(@"Temp\NSF Cleaner\logs\nsfcleaner-20261126.log"),
+            "Günlük klasörüne yazılamadı; günlük geçici klasöre yazılıyor.",
+            "IOException 0x80070005: Access to the path is denied.");
+        ui.Results.ExpandAllCommand.Execute(null);
+        ui.Results.SelectedRow = ui.Results.AllLeaves.First(l => l.IsDuplicateCopy);
+        ui.Results.SelectDuplicateRuleCommand.Execute(KeeperRuleOption.All.Single(o => o.Rule == KeeperRule.KeepInLocation));
 
         var window = new NsfCleaner.UI.MainWindow(ui.Main, new ShellRecycleBin());
         var root = (FrameworkElement)window.Content;

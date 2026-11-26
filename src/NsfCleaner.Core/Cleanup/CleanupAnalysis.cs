@@ -241,7 +241,8 @@ public sealed class CleanupAnalysis : IScanObserver
             }, file.Folder));
         }
 
-        if (file.Length >= _settings.DuplicateMinSizeKb * 1024L
+        if (_settings.FindDuplicates
+            && file.Length >= _settings.DuplicateMinSizeKb * 1024L
             && !FileTypes.HasExtension(file.Name, ProtectionGuard.ExecutableExtensions))
         {
             _duplicateInputs.Enqueue((new DuplicateInput(file.FullPath, file.Length, file.CreationTimeUtc, file.LastWriteTimeUtc), file.Folder));
@@ -385,7 +386,10 @@ public sealed class CleanupAnalysis : IScanObserver
                 WalkTree(root, candidates, applications);
             }
 
-            candidates.AddRange(FindOrphans(scan));
+            if (_settings.FindOrphanedAppData)
+            {
+                candidates.AddRange(FindOrphans(scan));
+            }
         }
 
         // Files of installed programs, and files that a folder candidate already covers, are not

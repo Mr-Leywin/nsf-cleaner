@@ -61,6 +61,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     private readonly TimeProvider _time;
     private readonly ExclusionEditor _exclusions;
     private DeleteMode _defaultMode;
+    private bool _defaultCachesPermanently;
 
     private readonly List<LevelHeaderRow> _levels = [];
     private readonly List<LockOverride> _lifted = [];
@@ -95,6 +96,7 @@ public sealed partial class ResultsViewModel : PageViewModel
 
         LevelFilters = [.. RiskLevelInfo.All.Select(info => new LevelFilterViewModel(this, info))];
         Mode = _defaultMode = settings.Current.Cleanup.DefaultMode;
+        CachesPermanently = _defaultCachesPermanently = settings.Current.Cleanup.DeleteCachesPermanently;
 
         _settings.Changed += OnSettingsChanged;
         _workflow.Completed += (_, outcome) => Load(outcome);
@@ -131,6 +133,14 @@ public sealed partial class ResultsViewModel : PageViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRecycleMode), nameof(IsPermanentMode), nameof(ModeHint), nameof(CleanButtonText), nameof(SelectedDeletionText))]
     public partial DeleteMode Mode { get; set; }
+
+    /// <summary>
+    /// Level 1–2 items go permanently even in Recycle Bin mode, for this cleanup. Starts from the
+    /// setting (and follows it when it changes); the permanent-deletion confirmation still applies.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModeHint), nameof(SelectedDeletionText))]
+    public partial bool CachesPermanently { get; set; }
 
     [ObservableProperty]
     public partial string? StatusMessage { get; set; }
@@ -180,12 +190,44 @@ public sealed partial class ResultsViewModel : PageViewModel
         {
             var text = Mode == DeleteMode.Permanent
                 ? "Seçilenler kalıcı olarak silinir; geri alınamaz."
-                : _settings.Current.Cleanup.DeleteCachesPermanently
-                    ? "Seviye 1-2 öğeler ayarın gereği kalıcı silinir, diğerleri Geri Dönüşüm Kutusuna taşınır."
+                : CachesPermanently
+                    ? "Seviye 1-2 öğeler kalıcı silinir, diğerleri Geri Dönüşüm Kutusuna taşınır."
                     : "Seçilenler Geri Dönüşüm Kutusuna taşınır; geri alabilirsin. Alan, kutu boşaltılınca açılır.";
             return SelectedLeaves.Any(l => l.Candidate.Kind == CandidateKind.RecycleBin)
                 ? text + " Geri Dönüşüm Kutusu boşaltılır."
                 : text;
+        }
+    }
+
+    private IEnumerable<CandidateRow> RecycleBinLeaves => AllLeaves.Where(l => l.Candidate.Kind == CandidateKind.RecycleBin && l.IsSelectable);
+
+    /// <summary>The scan found Recycle Bins with something in them (whole-drive scans).</summary>
+    public bool HasRecycleBins => RecycleBinLeaves.Any();
+
+    /// <summary>The bar's "Geri Dönüşüm Kutusunu boşalt" box: selects or clears every Recycle Bin row.</summary>
+    public bool EmptyRecycleBins
+    {
+        get => RecycleBinLeaves.Any(l => l.IsSelected);
+        set
+        {
+            using (Bulk())
+            {
+                foreach (var bin in RecycleBinLeaves)
+                {
+                    _selectionDirty |= bin.SetSelectedSilently(value);
+                }
+            }
+        }
+    }
+
+    /// <summary>"Geri Dönüşüm Kutusunu boşalt (C:, D: · 12,2 GB)".</summary>
+    public string EmptyRecycleBinsText
+    {
+        get
+        {
+            var bins = RecycleBinLeaves.ToList();
+            var drives = string.Join(", ", bins.Select(b => CleanupProgressText.DriveName(b.Path)));
+            return $"Geri Dönüşüm Kutusunu boşalt ({drives} · {Format.Bytes(bins.Sum(b => b.Size))})";
         }
     }
 
@@ -519,6 +561,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         }
 
         UpdateSelectionTotals();
+        RefreshDuplicateBar();
         OnPropertyChanged(nameof(FoundNothing));
     }
 
@@ -540,8 +583,28 @@ public sealed partial class ResultsViewModel : PageViewModel
         OnPropertyChanged(nameof(SelectionText));
         OnPropertyChanged(nameof(SelectedBytesText));
         OnPropertyChanged(nameof(ModeHint));
+        OnPropertyChanged(nameof(DuplicateSummary));
+        OnPropertyChanged(nameof(EmptyRecycleBins));
+        OnPropertyChanged(nameof(HasRecycleBins));
+        OnPropertyChanged(nameof(EmptyRecycleBinsText));
         PreviewCommand.NotifyCanExecuteChanged();
         CleanCommand.NotifyCanExecuteChanged();
+        ClearSelectionCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Unselects everything (every level, also what the filters hide).</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void ClearSelection()
+    {
+        using (Bulk())
+        {
+            foreach (var leaf in AllLeaves)
+            {
+                _selectionDirty |= leaf.SetSelectedSilently(false);
+            }
+        }
+
+        StatusMessage = "Seçim temizlendi.";
     }
 
     // ================================================================== cleanup
@@ -554,7 +617,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         Items = [.. SelectedLeaves.Select(l => l.Candidate)],
         DuplicateGroups = [.. AllDuplicateGroups.Select(g => g.ToGroup())],
         Mode = Mode,
-        DeleteCachesPermanently = _settings.Current.Cleanup.DeleteCachesPermanently,
+        DeleteCachesPermanently = CachesPermanently,
         UnlockedItems = [.. _lifted],
     };
 
@@ -605,11 +668,11 @@ public sealed partial class ResultsViewModel : PageViewModel
                     case CleanupOutcome.PartiallyCleaned:
                         row.ShrinkBy(item.Bytes);
                         _selectionDirty |= row.SetSelectedSilently(false);
-                        row.StatusNote = $"Kısmen temizlendi: {item.Reason}";
+                        row.StatusNote = item.Interrupted ? item.Reason : $"Kısmen temizlendi: {item.Reason}";
                         break;
                     case CleanupOutcome.Skipped:
                         _selectionDirty |= row.SetSelectedSilently(false);
-                        row.StatusNote = $"Atlandı: {item.Reason}";
+                        row.StatusNote = item.Interrupted ? item.Reason : $"Atlandı: {item.Reason}";
                         break;
                     case CleanupOutcome.Failed:
                         _selectionDirty |= row.SetSelectedSilently(false);
@@ -755,6 +818,13 @@ public sealed partial class ResultsViewModel : PageViewModel
             Mode = defaultMode;
         }
 
+        var cachesPermanently = _settings.Current.Cleanup.DeleteCachesPermanently;
+        if (cachesPermanently != _defaultCachesPermanently)
+        {
+            _defaultCachesPermanently = cachesPermanently;
+            CachesPermanently = cachesPermanently;
+        }
+
         if (HasResults)
         {
             ReevaluateLocks();
@@ -793,21 +863,210 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     // ================================================================== duplicates
 
+    /// <summary>The rules of the duplicates bar, in the order shown.</summary>
+    public IReadOnlyList<KeeperRuleOption> DuplicateRules { get; } = KeeperRuleOption.All;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsDuplicateLocation))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyDuplicateRuleCommand))]
+    public partial KeeperRuleOption SelectedDuplicateRule { get; set; } = KeeperRuleOption.All[0];
+
+    /// <summary>The drive or folder of the location rules, as typed or picked.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyDuplicateRuleCommand))]
+    public partial string DuplicateLocation { get; set; } = string.Empty;
+
+    public bool NeedsDuplicateLocation => SelectedDuplicateRule.NeedsLocation;
+
+    /// <summary>Drives and folders that hold copies (for the location box).</summary>
+    public IReadOnlyList<string> DuplicateLocationSuggestions { get; private set; } = [];
+
+    public bool HasDuplicates => AllDuplicateGroups.Any();
+
+    /// <summary>"Kopyalar · 37 grup · 4,2 GB kazanılabilir".</summary>
+    public string DuplicateSummary
+    {
+        get
+        {
+            var groups = AllDuplicateGroups.ToList();
+            var selected = groups.SelectMany(g => g.Copies).Where(c => c.IsSelected).ToList();
+            var text = $"{Format.Count(groups.Count, "grup")} · {Format.Bytes(groups.Sum(g => g.TotalSize))} kazanılabilir";
+            return selected.Count == 0 ? text : $"{text} · {Format.Count(selected.Count, "kopya")} seçili";
+        }
+    }
+
+    private bool CanApplyDuplicateRule => HasDuplicates && !IsBusy && (!NeedsDuplicateLocation || ParseLocation(DuplicateLocation) is not null);
+
+    /// <summary>
+    /// Applies the chosen rule to every duplicate group the current filter shows: picks the copy
+    /// that stays and redoes the group's selection (the others selected; for "delete what is in…",
+    /// only those). Copies that are locked stay unselected. A group the rule cannot apply to, or
+    /// where it would leave no copy, is left as it is and counted in the message.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanApplyDuplicateRule))]
+    private void ApplyDuplicateRule()
+    {
+        var option = SelectedDuplicateRule;
+        string? location = null;
+        if (option.NeedsLocation)
+        {
+            location = ParseLocation(DuplicateLocation);
+            if (location is null)
+            {
+                StatusMessage = "Geçerli bir sürücü ya da klasör yolu yaz (ör. D:\\ ya da D:\\Yedek\\Fotoğraflar).";
+                return;
+            }
+        }
+
+        int applied = 0, selected = 0, locked = 0, notThere = 0, allThere = 0;
+        long bytes = 0;
+        using (Bulk())
+        {
+            foreach (var group in AllDuplicateGroups.Where(g => g.Copies.Any(InScope)).ToList())
+            {
+                var members = Members(group);
+                var decision = DuplicateKeeperRules.Decide(members, option.Rule, location, group.Keeper.Path);
+                switch (decision.Kind)
+                {
+                    case KeeperDecisionKind.NoCopyInLocation:
+                        notThere++;
+                        continue;
+                    case KeeperDecisionKind.AllCopiesInLocation:
+                        allThere++;
+                        continue;
+                }
+
+                SetKeeper(group, decision.Keeper!.Path);
+                var delete = decision.ToDelete.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var copy in group.Copies)
+                {
+                    var wanted = delete.Contains(copy.Path);
+                    locked += wanted && !copy.IsSelectable ? 1 : 0;
+                    _selectionDirty |= copy.SetSelectedSilently(wanted);
+                    if (copy.IsSelected)
+                    {
+                        selected++;
+                        bytes += copy.Size;
+                    }
+                }
+
+                applied++;
+            }
+
+            _selectionDirty = true;
+        }
+
+        Rebuild();
+        RefreshTotals();
+
+        var parts = new List<string>
+        {
+            applied == 0
+                ? "Kural hiçbir gruba uygulanamadı."
+                : $"{Format.Count(applied, "grupta")} {option.DoneText}; {Format.Count(selected, "kopya")} ({Format.Bytes(bytes)}) silinmek üzere seçildi.",
+        };
+        if (locked > 0)
+        {
+            parts.Add($"{Format.Count(locked, "kopya")} kilitli olduğu için seçilmedi.");
+        }
+
+        if (notThere > 0)
+        {
+            parts.Add($"{Format.Count(notThere, "grubun")} bu konumda kopyası yok; değişmedi.");
+        }
+
+        if (allThere > 0)
+        {
+            parts.Add($"{Format.Count(allThere, "grubun")} bütün kopyaları bu konumda; en az biri kalacağı için değişmedi.");
+        }
+
+        StatusMessage = string.Join(" ", parts);
+    }
+
+    /// <summary>Unselects every duplicate copy the current filter shows; keepers stay as they are.</summary>
+    [RelayCommand(CanExecute = nameof(HasDuplicates))]
+    private void ClearDuplicateSelection()
+    {
+        var cleared = 0;
+        using (Bulk())
+        {
+            foreach (var copy in AllDuplicateGroups.SelectMany(g => g.Copies).Where(InScope))
+            {
+                if (copy.SetSelectedSilently(false))
+                {
+                    cleared++;
+                    _selectionDirty = true;
+                }
+            }
+        }
+
+        StatusMessage = cleared == 0 ? "Seçili kopya yoktu." : $"{Format.Count(cleared, "kopyanın")} seçimi kaldırıldı.";
+    }
+
+    [RelayCommand]
+    private void SelectDuplicateRule(KeeperRuleOption? option)
+    {
+        if (option is not null)
+        {
+            SelectedDuplicateRule = option;
+        }
+    }
+
+    [RelayCommand]
+    private void PickDuplicateLocation(string? location)
+    {
+        if (!string.IsNullOrEmpty(location))
+        {
+            DuplicateLocation = location;
+        }
+    }
+
+    [RelayCommand]
+    private void BrowseDuplicateLocation()
+    {
+        if (_dialogs.PickFolder("Kopyaları için konum seç") is { } folder)
+        {
+            DuplicateLocation = folder;
+        }
+    }
+
+    /// <summary>The keeper's own "selection": refused, with the reason.</summary>
+    [RelayCommand]
+    private void TryDeleteKeeper(KeeperRow? row)
+    {
+        if (row is not null)
+        {
+            StatusMessage = $"\"{row.Name}\" bu grubun kalacak kopyası: her grupta en az bir kopya kalır. Bunu silmek istiyorsan önce başka bir kopyanın yanındaki \"Sakla\"ya bas.";
+        }
+    }
+
     [RelayCommand]
     private void KeepThisCopy(CandidateRow? row)
     {
-        if (row?.DuplicateGroup is not { } group)
+        if (row?.DuplicateGroup is not { } group || !SetKeeper(group, row.Path))
         {
             return;
         }
 
-        var keptFile = group.Group.Files.FirstOrDefault(f => AreEqual(f.Path, row.Path));
-        if (keptFile is null)
+        Rebuild();
+        RefreshTotals();
+        SelectedRow = group.Keeper;
+        StatusMessage = $"Artık bu kopya kalacak: {row.Path}";
+    }
+
+    /// <summary>
+    /// Makes <paramref name="path"/> the group's keeper. The previous keeper becomes an ordinary
+    /// copy, checked like any other candidate (protection, locks) and not selected.
+    /// </summary>
+    private bool SetKeeper(DuplicateGroupRow group, string path)
+    {
+        if (AreEqual(group.Keeper.Path, path)
+            || group.Copies.FirstOrDefault(c => AreEqual(c.Path, path)) is not { } row
+            || group.Group.Files.FirstOrDefault(f => AreEqual(f.Path, path)) is not { } keptFile)
         {
-            return;
+            return false;
         }
 
-        // The previous keeper becomes an ordinary copy, checked like any other candidate.
         var old = group.Keeper;
         var verdict = _guard.Evaluate(old.Path);
         var candidate = row.Candidate with
@@ -825,11 +1084,65 @@ public sealed partial class ResultsViewModel : PageViewModel
         group.Copies[index] = new CandidateRow(this, candidate, 3, _now) { Category = group.Parent, DuplicateGroup = group };
         group.Keeper = new KeeperRow(this, group, keptFile, _now);
         SortItems(group.Copies);
+        return true;
+    }
 
-        Rebuild();
-        RefreshTotals();
-        SelectedRow = group.Keeper;
-        StatusMessage = $"Artık bu kopya kalacak: {row.Path}";
+    /// <summary>The group's listed copies (keeper first) as the analysis saw them.</summary>
+    private static List<DuplicateFile> Members(DuplicateGroupRow group)
+    {
+        var files = group.Group.Files.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        var members = new List<DuplicateFile> { group.Keeper.File };
+        members.AddRange(group.Copies.Select(c => files.GetValueOrDefault(c.Path)).OfType<DuplicateFile>());
+        return members;
+    }
+
+    /// <summary>"d:" → "D:\", a folder path as typed → its canonical form; <c>null</c> when it is not a full path.</summary>
+    internal static string? ParseLocation(string? text)
+    {
+        var value = text?.Trim().Trim('"');
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        if (value.Length is 1 or 2 && char.IsAsciiLetter(value[0]) && (value.Length == 1 || value[1] == ':'))
+        {
+            value = $"{char.ToUpperInvariant(value[0])}:\\";
+        }
+
+        return Path.IsPathFullyQualified(value) && PathNormalizer.TryNormalize(value, out var normalized, out _) ? normalized : null;
+    }
+
+    private void RefreshDuplicateBar()
+    {
+        var paths = AllDuplicateGroups.SelectMany(g => g.Members.Select(m => m is KeeperRow k ? k.Path : ((CandidateRow)m).Path)).ToList();
+        var suggestions = new List<string>();
+        suggestions.AddRange(paths.Select(p => Path.GetPathRoot(p)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase));
+        foreach (var known in new[] { _paths.Downloads, _paths.Desktop, _paths.Documents, _paths.Pictures, _paths.Videos, _paths.Music, _paths.OneDrive })
+        {
+            if (known is not null && paths.Any(p => IsSameOrUnder(p, known)))
+            {
+                suggestions.Add(known);
+            }
+        }
+
+        // Top-level folders that hold copies ("D:\Yedek"), but not the ones above the user's profile ("C:\Users").
+        suggestions.AddRange(paths
+            .Select(p => Path.GetPathRoot(p) is { } root ? RelativeSegments(p, root) is { Length: > 1 } parts ? Path.Join(root, parts[0]) : null : null)
+            .OfType<string>()
+            .Where(f => _paths.UserProfile is not { } profile || !IsSameOrUnder(profile, f))
+            .GroupBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .Take(6)
+            .Select(g => g.Key)
+            .Where(f => !suggestions.Contains(f, StringComparer.OrdinalIgnoreCase)));
+
+        DuplicateLocationSuggestions = suggestions;
+        OnPropertyChanged(nameof(DuplicateLocationSuggestions));
+        OnPropertyChanged(nameof(HasDuplicates));
+        OnPropertyChanged(nameof(DuplicateSummary));
+        ApplyDuplicateRuleCommand.NotifyCanExecuteChanged();
+        ClearDuplicateSelectionCommand.NotifyCanExecuteChanged();
     }
 
     // ================================================================== rows: shell, keyboard, expansion
@@ -941,7 +1254,7 @@ public sealed partial class ResultsViewModel : PageViewModel
             return "Kilitli olduğu için temizlikte atlanır.";
         }
 
-        var plan = new CleanupPlan { Items = [], Mode = Mode, DeleteCachesPermanently = _settings.Current.Cleanup.DeleteCachesPermanently };
+        var plan = new CleanupPlan { Items = [], Mode = Mode, DeleteCachesPermanently = CachesPermanently };
         var method = plan.IsPermanent(row.Candidate)
             ? "kalıcı olarak silinir (geri alınamaz)."
             : "Geri Dönüşüm Kutusuna taşınır (geri alabilirsin).";
@@ -989,6 +1302,7 @@ public sealed partial class ResultsViewModel : PageViewModel
             PreviewCommand.NotifyCanExecuteChanged();
             CleanCommand.NotifyCanExecuteChanged();
             RescanCommand.NotifyCanExecuteChanged();
+            ApplyDuplicateRuleCommand.NotifyCanExecuteChanged();
         }
     }
 

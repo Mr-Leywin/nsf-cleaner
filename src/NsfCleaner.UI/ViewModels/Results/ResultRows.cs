@@ -393,7 +393,7 @@ public sealed class CandidateRow : ResultRow
         ? $"Seviye 4 · {ProtectionText}. Sistem için gerekli; hiçbir koşulda silinemez."
         : IsLocked
             ? CanLift
-                ? $"{LockText}. Sağ tıkla → \"Kilidi kaldır\" ile yalnızca bu öğeyi silinebilir yapabilirsin."
+                ? $"{LockText}. Ayrıntı panelindeki (ya da sağ tık menüsündeki) \"Kilidi kaldır\" ile yalnızca bu öğeyi bu temizlik için silinebilir yapabilirsin."
                 : $"{LockText}. İstisnalar sayfasından değiştirilebilir."
             : IsLiftedByUser
                 ? "Kilidini bu temizlik için sen kaldırdın."

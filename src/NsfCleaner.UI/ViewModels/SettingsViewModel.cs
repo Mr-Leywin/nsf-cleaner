@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NsfCleaner.Core.Config;
 using NsfCleaner.UI.Services;
+using NsfCleaner.UI.Services.Logging;
 using NsfCleaner.UI.ViewModels.Dialogs;
 using NsfCleaner.UI.ViewModels.Settings;
 
@@ -21,6 +22,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
     private readonly AdminRestartFlow _admin;
+    private readonly LogHealth _log;
     private bool _loading;
 
     public SettingsViewModel(
@@ -31,14 +33,23 @@ public sealed partial class SettingsViewModel : PageViewModel
         IElevationService elevation,
         AdminRestartFlow admin,
         ScanWorkflow workflow,
-        CleanupRunner runner)
+        CleanupRunner runner,
+        LogHealth log)
     {
         _settings = settings;
         _paths = paths;
         _dialogs = dialogs;
         _shell = shell;
         _admin = admin;
+        _log = log;
         IsElevated = elevation.IsElevated;
+        _log.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(LogFile));
+            OnPropertyChanged(nameof(LogStatus));
+            OnPropertyChanged(nameof(HasLogProblem));
+            OnPropertyChanged(nameof(LogDetail));
+        };
 
         Fields =
         [
@@ -144,6 +155,22 @@ public sealed partial class SettingsViewModel : PageViewModel
     public string SettingsFile => _paths.SettingsFile;
 
     public string DataFolder => _paths.RootDirectory;
+
+    /// <summary>The file the diagnostic log is written to right now.</summary>
+    public string LogFile => _log.FilePath ?? Path.Combine(_paths.LogDirectory, "nsfcleaner-yyyyMMdd.log");
+
+    public bool HasLogProblem => _log.HasProblem;
+
+    public string LogStatus => _log.State switch
+    {
+        LogHealthState.Ok => "Günlük yazılıyor.",
+        LogHealthState.Fallback => _log.Problem ?? "Günlük yedek konuma yazılıyor.",
+        LogHealthState.Failed => _log.Problem ?? "Günlük yazılamıyor.",
+        _ => "Günlük bu oturumda kullanılmıyor.",
+    };
+
+    /// <summary>The underlying errors, for a bug report.</summary>
+    public string? LogDetail => _log.HasProblem ? _log.Detail : null;
 
     public string VersionText => $"NSF Cleaner {Version()} · MIT lisansı";
 
@@ -256,8 +283,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     private void OpenDataFolder() => OpenFolder(_paths.RootDirectory);
 
+    /// <summary>Opens the folder the log is actually written to (a fallback folder when there is one).</summary>
     [RelayCommand]
-    private void OpenLogFolder() => OpenFolder(_paths.LogDirectory);
+    private void OpenLogFolder() => OpenFolder(Path.GetDirectoryName(_log.FilePath) ?? _paths.LogDirectory);
 
     [RelayCommand]
     private void OpenHistoryFolder() => OpenFolder(_paths.HistoryDirectory);

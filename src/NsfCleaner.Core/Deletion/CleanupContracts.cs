@@ -76,6 +76,12 @@ public sealed record CleanupItemResult
     public string? Reason { get; init; }
 
     public IReadOnlyList<CleanupFailure> Failures { get; init; } = [];
+
+    /// <summary>
+    /// The user stopped the cleanup while this item was being worked on. What was removed until
+    /// then is counted in <see cref="Bytes"/> and <see cref="Files"/>; the rest is where it was.
+    /// </summary>
+    public bool Interrupted { get; init; }
 }
 
 public sealed record CleanupResult
@@ -94,4 +100,45 @@ public sealed record CleanupResult
     public long Bytes => Items.Sum(i => i.Bytes);
 }
 
-public sealed record CleanupProgress(int ItemsDone, int ItemsTotal, long Bytes, string? CurrentItem);
+/// <summary>
+/// Where a cleanup is. Reported when an item starts and, while a large item (a folder, a Recycle
+/// Bin) is worked on, a few times a second with what was removed inside it so far.
+/// </summary>
+/// <param name="ItemsDone">Items finished.</param>
+/// <param name="ItemsTotal">Items in the run.</param>
+/// <param name="Bytes">Bytes removed by the finished items.</param>
+/// <param name="CurrentItem">Path of the item being worked on; <c>null</c> once all are done.</param>
+public sealed record CleanupProgress(int ItemsDone, int ItemsTotal, long Bytes, string? CurrentItem)
+{
+    /// <summary>The item being worked on.</summary>
+    public CleanupCandidate? Item { get; init; }
+
+    /// <summary>How the item is removed (<see cref="DeletionMethod.None"/> in a dry run).</summary>
+    public DeletionMethod Method { get; init; }
+
+    /// <summary>Files removed inside the current item so far.</summary>
+    public long ItemFiles { get; init; }
+
+    /// <summary>Bytes removed inside the current item so far.</summary>
+    public long ItemBytes { get; init; }
+
+    /// <summary>What the current item is expected to free, when known.</summary>
+    public long? ItemTotalBytes { get; init; }
+
+    /// <summary>The run as a whole, counting the part of the current item already done (0..1).</summary>
+    public double Fraction
+    {
+        get
+        {
+            if (ItemsTotal <= 0)
+            {
+                return 0;
+            }
+
+            var inItem = ItemTotalBytes is > 0 && CurrentItem is not null
+                ? Math.Clamp((double)ItemBytes / ItemTotalBytes.Value, 0, 0.99)
+                : 0;
+            return Math.Clamp((ItemsDone + inItem) / ItemsTotal, 0, 1);
+        }
+    }
+}

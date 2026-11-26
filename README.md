@@ -30,7 +30,10 @@ gider.
 - **Sonuçlar:** Temizlenebilecek her şey, 4 risk seviyesinde ve kategorilere ayrılmış hâlde. Her
   önerinin neden yapıldığı yazar. Silmeden önce **simülasyonla** tam olarak ne olacağını görebilirsin.
 - **Kopya dosyalar:** İçeriği bayt bayt aynı dosyaları (SHA-256 ile doğrulanmış) bulur. Hangi
-  kopyanın kalacağını sen seçersin; her gruptan en az bir kopya her zaman kalır.
+  kopyanın kalacağını her satırdaki **Sakla** düğmesiyle sen seçersin. Onlarca grup varsa listenin
+  üstündeki kural çubuğuyla tek tıkla karar verebilirsin: en eskisi, en yenisi, en kısa ya da en
+  derin yoldaki kalsın; ya da seçtiğin sürücüdeki/klasördeki kalsın veya silinsin. Her gruptan en
+  az bir kopya her zaman kalır.
 - **Disk Analizi:** Klasör ağacı büyükten küçüğe. Her klasörün boyutu, yüzdesi ve dosya sayısı.
 - **İstisnalar:** Dokunulmasını istemediğin klasörleri, dosyaları ve uzantıları ekle (sürükle-bırak
   dahil). Her kural için "taramadan tamamen atla" ya da "yalnızca silmeye karşı kilitle".
@@ -86,15 +89,23 @@ Bu yalnızca ilk açılışta sorulur. Güvenmek için:
 
 1. **Ana Ekran**'da taranacak diskleri seç ve tarama düğmesine bas (örneğin **C: diskini tara**).
    İstersen **Klasör tara** ile tek bir klasörü de tarayabilirsin. Tarama yalnızca okur.
-   İstediğin an duraklatabilir ya da iptal edebilirsin.
+   İstediğin an duraklatabilir ya da iptal edebilirsin. Daha çabuk bir tarama için kopya dosya ve
+   kalıntı uygulama verisi aramalarını kapatabilirsin; seçimin hatırlanır.
 2. **Sonuçlar** sayfasında önerileri incele. Seviye 1 ve 2 öneriler hazır seçili gelir; Seviye 3
-   önerileri tek tek seçersin. Bir öğeye sağ tıklayıp konumunu açabilir, yolunu kopyalayabilir
-   veya istisnalara ekleyebilirsin.
-3. **Simülasyon**'a bas. Hiçbir şey silinmeden neyin silineceği, neyin hangi nedenle atlanacağı
+   önerileri tek tek seçersin. Bir seviyenin ya da kategorinin üzerine gelince **Tümünü seç /
+   Seçimi kaldır** görünür. Seçtiğin öğenin ayrıntı panelinde onu temizliğe dahil edebilir,
+   kilidini bu temizlik için kaldırabilir, istisnalara ekleyebilir ya da konumunu açabilirsin
+   (aynıları sağ tık menüsünde de var).
+3. Alt çubukta silme yöntemini (**Geri Dönüşüm Kutusu** ya da **Kalıcı sil**) ve yalnızca bu
+   temizlik için "Seviye 1-2'yi kalıcı sil" ile "Geri Dönüşüm Kutusunu boşalt" seçeneklerini
+   görüp değiştirebilirsin.
+4. **Simülasyon**'a bas. Hiçbir şey silinmeden neyin silineceği, neyin hangi nedenle atlanacağı
    listelenir.
-4. **Temizle**'ye bas. Seçilenler Geri Dönüşüm Kutusu'na taşınır. Bir yanlışlık olursa oradan
-   geri alabilirsin.
-5. Yaptığın her temizliğin kaydını **Geçmiş** sayfasında bulabilirsin.
+5. **Temizle**'ye bas. Seçilenler Geri Dönüşüm Kutusu'na taşınır. Bir yanlışlık olursa oradan
+   geri alabilirsin. İlerleme penceresi hangi öğede, kaç dosya ve ne kadar veri işlendiğini gösterir;
+   **Durdur** büyük bir klasörde ya da Geri Dönüşüm Kutusu boşaltılırken de şu anki dosya bitince
+   durur ve yapılanlar rapora yazılır.
+6. Yaptığın her temizliğin kaydını **Geçmiş** sayfasında bulabilirsin.
 
 **Örnek hız:** İki NVMe SSD'de 1,57 milyon dosya (1,33 TB) taranıp analiz edildi. İlk seferde
 yaklaşık 65 saniye, Windows'un disk önbelleği sıcakken yaklaşık 27 saniye sürdü; uygulama bu
@@ -129,8 +140,9 @@ sırada en fazla 460 MB bellek kullandı. HDD'lerde tarama daha uzun sürer.
   - Git depoları,
   - proje dosyaları (`.blend`, `.unity`, `.cs`, `.java`, `.py`, `.psd`).
 
-  Taranırlar ve Disk Analizi'nde görünürler, ama silinmezler. Bir öğenin kilidini sağ tıkla
-  kaldırabilirsin. Bu yalnızca o öğe ve o temizlik için geçerlidir, kalıcı olarak kaydedilmez.
+  Taranırlar ve Disk Analizi'nde görünürler, ama silinmezler. Bir öğenin kilidini ayrıntı
+  panelinden ya da sağ tıkla kaldırabilirsin. Bu yalnızca o öğe ve o temizlik için geçerlidir,
+  kalıcı olarak kaydedilmez.
 - **Açık uygulama uyarısı.** Temizlenecek önbelleği kullanan bir tarayıcı, Discord gibi bir uygulama
   açıksa temizlikten önce uyarılırsın. Kullanımdaki dosyalara dokunulmaz; raporda ayrıca gösterilir.
 - **Denetim kaydı.** Her temizlik, her öğenin sonucuyla birlikte kaydedilir. Kayıt yazılamıyorsa hiçbir
@@ -147,12 +159,12 @@ kendi klasöründedir:
 | Konum | İçerik |
 | --- | --- |
 | `%LOCALAPPDATA%\NSF Cleaner\settings.json` | Ayarlar ve istisnalar |
-| `%LOCALAPPDATA%\NSF Cleaner\logs\` | Uygulama günlükleri (son 14 gün) |
+| `%LOCALAPPDATA%\NSF Cleaner\logs\` | Uygulama günlükleri (son 14 dosya). Yazılamazsa uygulama uyarır ve günlüğü `%TEMP%\NSF Cleaner\logs\` altına yazar; hangi dosyaya yazıldığı Ayarlar'da görünür |
 | `%LOCALAPPDATA%\NSF Cleaner\history\` | Temizlik kayıtları (Geçmiş sayfası) |
 | `%TEMP%\.net\NSFCleaner\` | .NET'in ilk açılışta exe'den çıkardığı yardımcı dosyalar |
 
 **Kaldırmak için** `NSFCleaner.exe`'yi ve yukarıdaki iki klasörü (`%LOCALAPPDATA%\NSF Cleaner` ve
-`%TEMP%\.net\NSFCleaner`) silmen yeterlidir.
+`%TEMP%\.net\NSFCleaner`; varsa `%TEMP%\NSF Cleaner` de) silmen yeterlidir.
 
 ## Kaynaktan derleme
 

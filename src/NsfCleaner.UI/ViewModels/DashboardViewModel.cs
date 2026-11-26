@@ -32,6 +32,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
     private readonly INavigationService _navigation;
+    private readonly SettingsService _settings;
     private CancellationTokenSource? _appsWatch;
 
     public DashboardViewModel(
@@ -43,7 +44,8 @@ public sealed partial class DashboardViewModel : PageViewModel
         CleanupRunner runner,
         IDialogService dialogs,
         IShellService shell,
-        INavigationService navigation)
+        INavigationService navigation,
+        SettingsService settings)
     {
         _drives = drives;
         _recycleBin = recycleBin;
@@ -54,10 +56,48 @@ public sealed partial class DashboardViewModel : PageViewModel
         _dialogs = dialogs;
         _shell = shell;
         _navigation = navigation;
+        _settings = settings;
 
         Workflow.PropertyChanged += OnWorkflowChanged;
         _runner.PropertyChanged += (_, _) => NotifyCommands();
         _results.PropertyChanged += OnResultsChanged;
+        _settings.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(FindDuplicates));
+            OnPropertyChanged(nameof(FindOrphanedAppData));
+        };
+    }
+
+    /// <summary>The scan also looks for duplicate files (saved; the longest part of the analysis).</summary>
+    public bool FindDuplicates
+    {
+        get => _settings.Current.Scan.FindDuplicates;
+        set => SaveScope(s => s with { FindDuplicates = value }, nameof(FindDuplicates));
+    }
+
+    /// <summary>The scan also looks for data left behind by uninstalled programs (saved).</summary>
+    public bool FindOrphanedAppData
+    {
+        get => _settings.Current.Scan.FindOrphanedAppData;
+        set => SaveScope(s => s with { FindOrphanedAppData = value }, nameof(FindOrphanedAppData));
+    }
+
+    [ObservableProperty]
+    public partial string? ScopeMessage { get; private set; }
+
+    private void SaveScope(Func<Core.Config.ScanSettings, Core.Config.ScanSettings> change, string property)
+    {
+        try
+        {
+            _settings.Update(s => s with { Scan = change(s.Scan) });
+            ScopeMessage = null;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ScopeMessage = $"Seçim kaydedilemedi: {ex.Message}";
+        }
+
+        OnPropertyChanged(property);
     }
 
     public override string Title => "Ana Ekran";

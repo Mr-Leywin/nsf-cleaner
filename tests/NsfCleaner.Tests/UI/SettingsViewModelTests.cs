@@ -51,7 +51,8 @@ public class SettingsViewModelTests : IDisposable
         _ui.Dialogs.Answer = FakeDialogService.Accept;
         Page.DeleteCachesPermanentlySwitch = true;
         Assert.True(Saved().Cleanup.DeleteCachesPermanently);
-        Assert.Contains("ayarın gereği kalıcı", _ui.Results.ModeHint);
+        Assert.True(_ui.Results.CachesPermanently); // the results bar starts from the new default
+        Assert.Contains("Seviye 1-2 öğeler kalıcı silinir", _ui.Results.ModeHint);
 
         _ui.Dialogs.Shown.Clear();
         Page.DeleteCachesPermanentlySwitch = false; // turning it off never asks

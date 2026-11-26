@@ -9,10 +9,73 @@
              d:DataContext="{d:DesignInstance Type=vm:ResultsViewModel}">
 
     <UserControl.Resources>
-        <!-- Shared right-hand columns: reason, age, size. -->
+        <!-- Shared right-hand columns: reason, age, size (narrower on a 1280 px window, see the code-behind). -->
         <GridLength x:Key="Col.Reason">220</GridLength>
         <GridLength x:Key="Col.Date">92</GridLength>
         <GridLength x:Key="Col.Size">92</GridLength>
+
+        <!-- Row tools that appear while the row is hovered or selected, and what they replace. -->
+        <Style x:Key="RowTools" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasSelectable}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RowToolsReplaced" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                        <Condition Binding="{Binding HasSelectable}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                        <Condition Binding="{Binding HasSelectable}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Button.RowTool" TargetType="Button" BasedOn="{StaticResource Button.GhostSmall}">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+        </Style>
+
+        <!-- The duplicates bar's rule list and location suggestions (opened by a left click). -->
+        <ContextMenu x:Key="KeeperRuleMenu" x:Shared="False" ItemsSource="{Binding DuplicateRules}">
+            <ContextMenu.ItemContainerStyle>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding Title}" />
+                    <Setter Property="ToolTip" Value="{Binding Hint}" />
+                    <Setter Property="Command" Value="{Binding DataContext.SelectDuplicateRuleCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    <Setter Property="CommandParameter" Value="{Binding}" />
+                </Style>
+            </ContextMenu.ItemContainerStyle>
+        </ContextMenu>
+        <ContextMenu x:Key="LocationMenu" x:Shared="False" ItemsSource="{Binding DuplicateLocationSuggestions}">
+            <ContextMenu.ItemContainerStyle>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding}" />
+                    <Setter Property="Command" Value="{Binding DataContext.PickDuplicateLocationCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    <Setter Property="CommandParameter" Value="{Binding}" />
+                </Style>
+            </ContextMenu.ItemContainerStyle>
+        </ContextMenu>
 
         <!-- Context menu of an item row. Its DataContext is the row (inherited from the placement target). -->
         <ContextMenu x:Key="ItemMenu" x:Shared="False">
@@ -113,6 +176,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -169,7 +233,9 @@
                                 Command="{Binding ClearSearchCommand}" ToolTip="Aramayı temizle" Content="&#xE711;"
                                 Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
-                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding ShowSelectedOnly}" Content="Yalnızca seçilenler" FontSize="12" />
+                    <CheckBox Margin="0,0,6,0" IsChecked="{Binding ShowSelectedOnly}" Content="Yalnızca seçilenler" FontSize="12" />
+                    <Button Style="{StaticResource Button.GhostSmall}" Margin="0,0,8,0" Command="{Binding ClearSelectionCommand}"
+                            Content="Seçimi temizle" ToolTip="Bütün seviyelerdeki seçimi kaldırır (filtrelerin gizledikleri dahil)" />
                     <Border Style="{StaticResource SegmentHost}" Margin="0,0,8,0" ToolTip="Sıralama">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource Segment}" GroupName="ResultSort" Content="Boyut" IsChecked="{Binding IsSortBySize}" />
@@ -184,8 +250,52 @@
                 </StackPanel>
             </WrapPanel>
 
+            <!-- Duplicates: one rule for every group, instead of choosing the keeper group by group. -->
+            <Border Grid.Row="2" Margin="0,0,0,10" Padding="14,8" CornerRadius="10" BorderThickness="1"
+                    Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}"
+                    Visibility="{Binding HasDuplicates, Converter={StaticResource BoolToVisibility}}">
+                <WrapPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,18,4">
+                        <TextBlock Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{StaticResource Brush.Risk.Review}" Text="&#xE8C8;" />
+                        <TextBlock Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Text="Kopyalar" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding DuplicateSummary}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,4">
+                        <TextBlock Style="{StaticResource Text.Caption}" Margin="0,0,8,0" VerticalAlignment="Center" Text="Her grupta:" />
+                        <Button Style="{StaticResource Button.SecondarySmall}" MinWidth="190" HorizontalContentAlignment="Stretch"
+                                ContextMenu="{StaticResource KeeperRuleMenu}" Click="OnDropDownClick"
+                                ToolTip="{Binding SelectedDuplicateRule.Hint}" AutomationProperties.Name="Kopya kuralı">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Icon}" FontSize="10" Margin="10,0,0,0" Text="&#xE70D;" />
+                                <TextBlock Text="{Binding SelectedDuplicateRule.Title}" />
+                            </DockPanel>
+                        </Button>
+                        <StackPanel Orientation="Horizontal" Margin="8,0,0,0"
+                                    Visibility="{Binding NeedsDuplicateLocation, Converter={StaticResource BoolToVisibility}}">
+                            <TextBox Width="220" Height="32" Padding="10,0" VerticalContentAlignment="Center" Tag="Sürücü ya da klasör (ör. D:\)"
+                                     Text="{Binding DuplicateLocation, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Kopya kuralının konumu" />
+                            <Button Style="{StaticResource Button.Icon}" Margin="2,0,0,0" FontSize="11" Content="&#xE70D;"
+                                    ContextMenu="{StaticResource LocationMenu}" Click="OnDropDownClick"
+                                    ToolTip="Kopyaların bulunduğu sürücüler ve klasörler" AutomationProperties.Name="Konum önerileri" />
+                            <Button Style="{StaticResource Button.Icon}" FontSize="13" Content="&#xE838;"
+                                    Command="{Binding BrowseDuplicateLocationCommand}" ToolTip="Klasör seç…" AutomationProperties.Name="Klasör seç" />
+                        </StackPanel>
+                        <Button Style="{StaticResource Button.SecondarySmall}" Margin="8,0,0,0" Command="{Binding ApplyDuplicateRuleCommand}"
+                                ToolTip="Görünen her kopya grubunda kalacak kopyayı ve seçimi bu kurala göre yeniden yapar. Her grupta en az bir kopya kalır; kilitli kopyalar seçilmez.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Text="&#xE73E;" />
+                                <TextBlock Text="Uygula" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Button.GhostSmall}" Margin="4,0,0,0" Command="{Binding ClearDuplicateSelectionCommand}"
+                                Content="Kopya seçimlerini temizle" ToolTip="Görünen kopya gruplarındaki seçimi kaldırır; kalacak kopyalar değişmez" />
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+
             <!-- List + details -->
-            <Grid Grid.Row="2">
+            <Grid Grid.Row="3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="DetailsGap" Width="16" />
@@ -214,6 +324,7 @@
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Border CornerRadius="2" Margin="0,6" Background="{Binding Level, Converter={StaticResource RiskBrush}}" />
                                         <ToggleButton Grid.Column="1" Style="{StaticResource Chevron}" HorizontalAlignment="Center"
@@ -240,7 +351,13 @@
                                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"
                                                        Text="{Binding Info.Description}" ToolTip="{Binding Info.Description}" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="4" Style="{StaticResource RowTools}" Margin="0,0,12,0">
+                                            <Button Style="{StaticResource Button.RowTool}" Command="{Binding Owner.SelectGroupCommand}" CommandParameter="{Binding}"
+                                                    Content="Tümünü seç" ToolTip="Bu seviyede görünen bütün seçilebilir öğeleri seç" />
+                                            <Button Style="{StaticResource Button.RowTool}" Command="{Binding Owner.ClearGroupCommand}" CommandParameter="{Binding}"
+                                                    Content="Seçimi kaldır" ToolTip="Bu seviyedeki seçimi kaldır" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="5" VerticalAlignment="Center">
                                             <TextBlock HorizontalAlignment="Right" FontSize="16" FontWeight="SemiBold" Text="{Binding TotalSizeText}" />
                                             <TextBlock Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" Text="{Binding CountText}" />
                                         </StackPanel>
@@ -276,8 +393,14 @@
                                                 </TextBlock.ToolTip>
                                             </TextBlock>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="4" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                        <TextBlock Grid.Column="4" Style="{StaticResource RowToolsReplaced}" Margin="0,0,12,0"
                                                    Text="{Binding CountText}" />
+                                        <StackPanel Grid.Column="4" Style="{StaticResource RowTools}" Margin="0,0,8,0">
+                                            <Button Style="{StaticResource Button.RowTool}" Command="{Binding Owner.SelectGroupCommand}" CommandParameter="{Binding}"
+                                                    Content="Tümünü seç" ToolTip="Bu kategoride görünen bütün seçilebilir öğeleri seç" />
+                                            <Button Style="{StaticResource Button.RowTool}" Command="{Binding Owner.ClearGroupCommand}" CommandParameter="{Binding}"
+                                                    Content="Seçimi kaldır" ToolTip="Bu kategorideki seçimi kaldır" />
+                                        </StackPanel>
                                         <TextBlock Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold"
                                                    Text="{Binding TotalSizeText}" />
                                     </Grid>
@@ -294,7 +417,7 @@
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="{StaticResource Col.Reason}" />
+                                            <ColumnDefinition Width="{DynamicResource Col.Reason}" />
                                             <ColumnDefinition Width="{StaticResource Col.Size}" />
                                         </Grid.ColumnDefinitions>
                                         <ToggleButton Style="{StaticResource Chevron}" IsChecked="{Binding IsExpanded}" AutomationProperties.Name="Genişlet" />
@@ -323,18 +446,22 @@
                                 <!-- Duplicate keeper -->
                                 <DataTemplate DataType="{x:Type res:KeeperRow}">
                                     <Grid Margin="50,0,8,0" MinHeight="40" Background="Transparent" ContextMenu="{StaticResource KeeperMenu}"
-                                          ToolTip="Bu kopya kalır. Grubun bütün kopyaları seçilse bile silinmez. Başka bir kopyayı saklamak için ona sağ tıkla → &quot;Bu kopyayı sakla&quot;.">
+                                          ToolTip="Bu kopya kalır. Grubun bütün kopyaları seçilse bile silinmez. Başka bir kopyayı saklamak için o kopyanın yanındaki &quot;Sakla&quot;ya bas.">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="24" />
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="{StaticResource Col.Reason}" />
-                                            <ColumnDefinition Width="{StaticResource Col.Date}" />
+                                            <ColumnDefinition Width="{DynamicResource Col.Reason}" />
+                                            <ColumnDefinition Width="{DynamicResource Col.Date}" />
                                             <ColumnDefinition Width="{StaticResource Col.Size}" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="1" Style="{StaticResource Text.Icon}" FontSize="15"
-                                                   Foreground="{StaticResource Brush.Risk.Safe}" Text="&#xE718;" />
+                                        <!-- In place of a check box: the keeper cannot be selected, and a click says why. -->
+                                        <Button Grid.Column="1" Style="{StaticResource Button.Icon}" Padding="2" FontSize="15" HorizontalAlignment="Left"
+                                                Foreground="{StaticResource Brush.Risk.Safe}" Content="&#xE718;"
+                                                Command="{Binding Owner.TryDeleteKeeperCommand}" CommandParameter="{Binding}"
+                                                ToolTip="Kalacak kopya: seçilemez, her grupta en az bir kopya kalır"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: kalacak kopya, seçilemez'}" />
                                         <TextBlock Grid.Column="2" Style="{StaticResource Text.Icon}" FontSize="14"
                                                    Foreground="{StaticResource Brush.TextMuted}" Text="&#xE8A5;" />
                                         <StackPanel Grid.Column="3" Margin="0,4,12,4" VerticalAlignment="Center">
@@ -366,8 +493,8 @@
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="28" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="{StaticResource Col.Reason}" />
-                                            <ColumnDefinition Width="{StaticResource Col.Date}" />
+                                            <ColumnDefinition Width="{DynamicResource Col.Reason}" />
+                                            <ColumnDefinition Width="{DynamicResource Col.Date}" />
                                             <ColumnDefinition Width="{StaticResource Col.Size}" />
                                         </Grid.ColumnDefinitions>
 
@@ -404,7 +531,20 @@
 
                                         <StackPanel Grid.Column="4" Margin="0,4,8,4" VerticalAlignment="Center">
                                             <TextBlock FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis"
-                                                       Text="{Binding Reason}" ToolTip="{Binding Reason}" />
+                                                       Text="{Binding Reason}" ToolTip="{Binding Reason}"
+                                                       Visibility="{Binding IsDuplicateCopy, Converter={StaticResource InverseBoolToVisibility}}" />
+                                            <!-- A copy of a duplicate group: one click makes it the copy that stays. -->
+                                            <Button Style="{StaticResource Button.SecondarySmall}" Padding="8,3" FontSize="11" HorizontalAlignment="Left"
+                                                    Command="{Binding Owner.KeepThisCopyCommand}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding IsDuplicateCopy, Converter={StaticResource BoolToVisibility}}"
+                                                    ToolTip="Bunun yerine bu kopya kalsın (şu an kalan kopya silinebilir hâle gelir, seçilmez)"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: bu kopyayı sakla'}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="11" Margin="0,0,5,0"
+                                                               Foreground="{StaticResource Brush.Risk.Safe}" Text="&#xE718;" />
+                                                    <TextBlock Text="Sakla" />
+                                                </StackPanel>
+                                            </Button>
                                             <Border Style="{StaticResource Pill}" Margin="0,3,0,0" Padding="7,1"
                                                     Background="{StaticResource Brush.Locked.Tint}" BorderBrush="{StaticResource Brush.Locked}"
                                                     Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding StateTooltip}">
@@ -470,6 +610,14 @@
                                             <TextBlock Style="{StaticResource Text.SectionTitle}" Margin="0,12,0,4" TextWrapping="Wrap" Text="{Binding Name}" />
                                             <TextBox Style="{StaticResource TextBox.Selectable}" Text="{Binding Path, Mode=OneWay}"
                                                      AutomationProperties.Name="Tam yol" />
+
+                                            <!-- The selection itself, where the reasons are read. -->
+                                            <Border Margin="0,14,0,0" Padding="10,8" CornerRadius="8" BorderThickness="1"
+                                                    Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.BorderStrong}"
+                                                    Visibility="{Binding IsSelectable, Converter={StaticResource BoolToVisibility}}">
+                                                <CheckBox IsChecked="{Binding IsSelected}" FontSize="13" Content="Temizliğe dahil et"
+                                                          AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: temizliğe dahil et'}" />
+                                            </Border>
 
                                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,18,0,4" FontWeight="SemiBold" Text="NEDEN ÖNERİLDİ?" />
                                             <TextBlock Style="{StaticResource Text.Body}" FontSize="13" FontWeight="SemiBold" Text="{Binding Reason}" />
@@ -565,7 +713,40 @@
                                             <TextBlock Margin="0,12,0,0" FontSize="12" Foreground="{StaticResource Brush.Tone.Warning}" TextWrapping="Wrap"
                                                        Text="{Binding StatusNote}" Visibility="{Binding HasStatusNote, Converter={StaticResource BoolToVisibility}}" />
 
-                                            <WrapPanel Margin="0,18,0,0" Visibility="{Binding HasLocation, Converter={StaticResource BoolToVisibility}}">
+                                            <!-- Exclusions, without the right-click menu: saved, and edited on the Exclusions page. -->
+                                            <StackPanel Margin="0,18,0,0" Visibility="{Binding CanExcludeItem, Converter={StaticResource BoolToVisibility}}">
+                                                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,0,0,6" FontWeight="SemiBold" Text="İSTİSNA EKLE" />
+                                                <WrapPanel>
+                                                    <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8"
+                                                            Command="{Binding Owner.ExcludeItemCommand}" CommandParameter="{Binding}"
+                                                            ToolTip="Bu öğe bundan sonra hiçbir temizlikte silinmez (İstisnalar sayfasından kaldırılabilir)">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource Brush.Locked}" Text="&#xE72E;" />
+                                                            <TextBlock Text="Öğeyi kilitle" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8"
+                                                            Command="{Binding Owner.ExcludeFolderCommand}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding CanExcludeFolder, Converter={StaticResource BoolToVisibility}}"
+                                                            AutomationProperties.HelpText="{Binding FolderName, StringFormat='&quot;{0}&quot; klasörünü silinmeye karşı kilitler'}">
+                                                        <Button.ToolTip>
+                                                            <TextBlock Text="{Binding FolderName, StringFormat='&quot;{0}&quot; klasörü silinmeye karşı kilitlenir (taranmaya devam eder)'}" />
+                                                        </Button.ToolTip>
+                                                        <TextBlock Text="Klasörünü kilitle" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource Button.GhostSmall}" Margin="0,0,8,8"
+                                                            Command="{Binding Owner.SkipFolderCommand}" CommandParameter="{Binding}"
+                                                            Visibility="{Binding CanExcludeFolder, Converter={StaticResource BoolToVisibility}}"
+                                                            AutomationProperties.HelpText="{Binding FolderName, StringFormat='&quot;{0}&quot; klasörünü taramada tamamen atlar'}">
+                                                        <Button.ToolTip>
+                                                            <TextBlock Text="{Binding FolderName, StringFormat='&quot;{0}&quot; klasörü bundan sonra hiç taranmaz'}" />
+                                                        </Button.ToolTip>
+                                                        <TextBlock Text="Klasörü taramada atla" />
+                                                    </Button>
+                                                </WrapPanel>
+                                            </StackPanel>
+
+                                            <WrapPanel Margin="0,10,0,0" Visibility="{Binding HasLocation, Converter={StaticResource BoolToVisibility}}">
                                                 <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8"
                                                         Command="{Binding Owner.ShowInExplorerCommand}" CommandParameter="{Binding}">
                                                     <StackPanel Orientation="Horizontal">
@@ -622,6 +803,12 @@
                                             <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Info.Description}" />
                                             <TextBlock Margin="0,16,0,0" FontSize="20" FontWeight="SemiBold" Text="{Binding TotalSizeText}" />
                                             <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Text="{Binding CountText}" />
+                                            <WrapPanel Margin="0,16,0,0" Visibility="{Binding HasSelectable, Converter={StaticResource BoolToVisibility}}">
+                                                <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8"
+                                                        Command="{Binding Owner.SelectGroupCommand}" CommandParameter="{Binding}" Content="Tümünü seç" />
+                                                <Button Style="{StaticResource Button.GhostSmall}" Margin="0,0,8,8"
+                                                        Command="{Binding Owner.ClearGroupCommand}" CommandParameter="{Binding}" Content="Seçimi kaldır" />
+                                            </WrapPanel>
                                         </StackPanel>
                                     </DataTemplate>
 
@@ -649,6 +836,10 @@
                                                         <DockPanel Margin="0,0,0,10">
                                                             <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,2,8,0" VerticalAlignment="Top"
                                                                        Foreground="{StaticResource Brush.TextMuted}" Text="&#xE8C8;" />
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Margin="6,0,0,0" Padding="5" FontSize="12"
+                                                                    VerticalAlignment="Top" Foreground="{StaticResource Brush.Risk.Safe}" Content="&#xE718;"
+                                                                    Command="{Binding Owner.KeepThisCopyCommand}" CommandParameter="{Binding}"
+                                                                    ToolTip="Bunun yerine bu kopya kalsın" AutomationProperties.Name="Bu kopyayı sakla" />
                                                             <StackPanel>
                                                                 <TextBlock FontSize="12">
                                                                     <TextBlock.Style>
@@ -683,7 +874,7 @@
                                             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,14,0,0"
                                                        Text="Bu kopya kalır. Grubun bütün kopyaları seçilse bile silinmez; temizlik sırasında da yeniden denetlenir." />
                                             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0"
-                                                       Text="Başka bir kopyayı saklamak istersen o kopyaya sağ tıklayıp &quot;Bu kopyayı sakla&quot;yı seç." />
+                                                       Text="Başka bir kopyayı saklamak istersen o kopyanın yanındaki &quot;Sakla&quot;ya bas. Bütün gruplar için aynı anda karar vermek için listenin üstündeki kopya kuralını kullan." />
                                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,12,0,0" Text="{Binding LastWriteText, StringFormat='Son değişiklik: {0}'}" />
                                             <WrapPanel Margin="0,18,0,0">
                                                 <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8"
@@ -701,7 +892,7 @@
             </Grid>
 
             <!-- Status message -->
-            <Border Grid.Row="3" Margin="0,10,0,0" Padding="12,8" CornerRadius="8" BorderThickness="1"
+            <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="8" BorderThickness="1"
                     Background="{StaticResource Brush.Accent.Tint}" BorderBrush="{StaticResource Brush.Accent}"
                     Visibility="{Binding StatusMessage, Converter={StaticResource HasValueToVisibility}}">
                 <DockPanel>
@@ -713,7 +904,7 @@
             </Border>
 
             <!-- Cleanup bar -->
-            <Border Grid.Row="4" Margin="0,12,0,0" Padding="18,14" CornerRadius="10" BorderThickness="1"
+            <Border Grid.Row="5" Margin="0,12,0,0" Padding="18,14" CornerRadius="10" BorderThickness="1"
                     Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.BorderStrong}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -745,7 +936,18 @@
                                 </RadioButton>
                             </StackPanel>
                         </Border>
-                        <TextBlock Style="{StaticResource Text.Caption}" Margin="2,6,0,0" TextWrapping="Wrap" Text="{Binding ModeHint}" />
+                        <!-- This cleanup only; the defaults live in Ayarlar. -->
+                        <WrapPanel Margin="2,8,0,0">
+                            <CheckBox Margin="0,0,18,4" FontSize="12" IsChecked="{Binding CachesPermanently}"
+                                      Visibility="{Binding IsRecycleMode, Converter={StaticResource BoolToVisibility}}"
+                                      Content="Seviye 1-2'yi kalıcı sil"
+                                      ToolTip="Yalnızca bu temizlik için: geçici dosyalar ve önbellekler Geri Dönüşüm Kutusuna gitmeden silinir, alan hemen açılır. Kalıcı silme onayı yine istenir." />
+                            <CheckBox Margin="0,0,0,4" FontSize="12" IsChecked="{Binding EmptyRecycleBins}"
+                                      Visibility="{Binding HasRecycleBins, Converter={StaticResource BoolToVisibility}}"
+                                      Content="{Binding EmptyRecycleBinsText}"
+                                      ToolTip="Kutudakiler kalıcı olarak silinir. Boşaltma her zaman önce yapılır; bu temizlikte kutuya taşınanlar geri alınabilir kalır." />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Margin="2,4,0,0" TextWrapping="Wrap" Text="{Binding ModeHint}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">

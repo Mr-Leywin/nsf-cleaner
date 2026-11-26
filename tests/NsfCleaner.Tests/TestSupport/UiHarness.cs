@@ -35,6 +35,7 @@ internal sealed class UiHarness : IDisposable
         var services = AppServices.Create(new AppPaths(Mock.Paths.AppDataDirectory!));
         services.Replace(ServiceDescriptor.Singleton(Mock.Paths));
         services.Replace(ServiceDescriptor.Singleton<IShellRecycleBin>(Bin));
+        services.Replace(ServiceDescriptor.Singleton<IRecycleBinStorage>(Bin));
         services.Replace(ServiceDescriptor.Singleton<IRecycleBinInfo>(_ => RecycleBinInfo));
         services.Replace(ServiceDescriptor.Singleton<IDialogService>(Dialogs));
         services.Replace(ServiceDescriptor.Singleton<IShellService>(Shell));

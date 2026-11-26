@@ -161,6 +161,49 @@
                         <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,10" TextWrapping="Wrap"
                                    Text="Ayarlar, günlükler ve temizlik kayıtları yalnızca bu bilgisayarda, bu klasörde tutulur." />
                         <TextBox Style="{StaticResource TextBox.Selectable}" Text="{Binding SettingsFile, Mode=OneWay}" AutomationProperties.Name="Ayar dosyası" />
+
+                        <!-- Diagnostic log: where it goes and whether it is written -->
+                        <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLogProblem}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Tone.Warning.Tint}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Tone.Warning}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontSize="13">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
+                                                <Setter Property="Text" Value="&#xE73E;" />
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.Risk.Safe}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasLogProblem}" Value="True">
+                                                        <Setter Property="Text" Value="&#xE7BA;" />
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Tone.Warning}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Text="Günlük" />
+                                    <TextBlock Margin="10,0,0,0" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"
+                                               MaxWidth="700" Text="{Binding LogStatus}" AutomationProperties.Name="Günlük durumu" />
+                                </StackPanel>
+                                <TextBox Style="{StaticResource TextBox.Selectable}" Margin="0,6,0,0" Text="{Binding LogFile, Mode=OneWay}"
+                                         AutomationProperties.Name="Günlük dosyası" />
+                                <TextBox Style="{StaticResource TextBox.Selectable}" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                         Text="{Binding LogDetail, Mode=OneWay}" AutomationProperties.Name="Günlük hatasının ayrıntısı"
+                                         Visibility="{Binding LogDetail, Converter={StaticResource HasValueToVisibility}}" />
+                            </StackPanel>
+                        </Border>
+
                         <WrapPanel Margin="0,12,0,0">
                             <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8" Command="{Binding OpenDataFolderCommand}">
                                 <StackPanel Orientation="Horizontal">

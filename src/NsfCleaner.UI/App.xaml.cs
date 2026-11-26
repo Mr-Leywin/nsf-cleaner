@@ -3,8 +3,10 @@ using System.Windows;
 using System.Windows.Threading;
 using NsfCleaner.Core.Config;
 using NsfCleaner.UI.Services;
+using NsfCleaner.UI.Services.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using Serilog.Debugging;
 
 namespace NsfCleaner.UI;
 
@@ -18,16 +20,20 @@ public partial class App : Application
         base.OnStartup(e);
 
         _paths = AppPaths.CreateDefault();
-        ConfigureLogging(_paths);
+        var logHealth = ConfigureLogging(_paths);
         RegisterGlobalExceptionHandlers();
         Helpers.BindingErrorListener.Attach();
 
-        _services = ConfigureServices(_paths);
+        _services = ConfigureServices(_paths, logHealth);
 
         var elevation = _services.GetRequiredService<IElevationService>();
         Log.Information(
-            "NSF Cleaner started on {OS} (64-bit process: {Is64Bit}, elevated: {Elevated})",
-            Environment.OSVersion, Environment.Is64BitProcess, elevation.IsElevated);
+            "NSF Cleaner {Version} started on {OS} (64-bit process: {Is64Bit}, elevated: {Elevated}) from {ProcessPath}",
+            typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion, Environment.Is64BitProcess, elevation.IsElevated, Environment.ProcessPath);
+        if (logHealth.HasProblem)
+        {
+            Log.Warning("Log file problem: {Problem} {Detail}", logHealth.Problem, logHealth.Detail);
+        }
 
         // Surface a corrupt or partly invalid settings file early (details are logged by the store).
         var settings = _services.GetRequiredService<SettingsService>().LoadResult;
@@ -49,9 +55,9 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static ServiceProvider ConfigureServices(AppPaths paths)
+    private static ServiceProvider ConfigureServices(AppPaths paths, LogHealth logHealth)
     {
-        var services = AppServices.Create(paths);
+        var services = AppServices.Create(paths, logHealth);
         services.AddSingleton<MainWindow>();
 
         return services.BuildServiceProvider(new ServiceProviderOptions
@@ -61,28 +67,45 @@ public partial class App : Application
         });
     }
 
-    private static void ConfigureLogging(AppPaths paths)
+    /// <summary>
+    /// Opens the log file before anything else happens. A log that cannot be written never stops
+    /// the app, but it is no longer silent: <see cref="LogHealth"/> tells the UI.
+    /// </summary>
+    private static LogHealth ConfigureLogging(AppPaths paths)
     {
-        var configuration = new LoggerConfiguration()
-            .MinimumLevel.Information()
-            .Enrich.FromLogContext();
-
+        var health = new LogHealth();
+        string? setupProblem = null;
         try
         {
             paths.EnsureCreated();
-            configuration.WriteTo.File(
-                Path.Combine(paths.LogDirectory, "nsfcleaner-.log"),
-                rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 14,
-                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Logging must never stop the app from starting.
-            System.Diagnostics.Debug.WriteLine($"File logging disabled: {ex.Message}");
+            setupProblem = ex.Message; // the sink tries the folder again and reports what it finds
         }
 
-        Log.Logger = configuration.CreateLogger();
+        SelfLog.Enable(message =>
+        {
+            health.ReportInternalError(message);
+            System.Diagnostics.Debug.WriteLine(message);
+        });
+
+        var fallback = Path.Combine(Path.GetTempPath(), AppPaths.AppFolderName, "logs");
+        var sink = new ResilientFileSink([paths.LogDirectory, fallback], health);
+        sink.Open();
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .Enrich.FromLogContext()
+            .WriteTo.Sink(sink)
+            .CreateLogger();
+
+        if (setupProblem is not null)
+        {
+            Log.Warning("Data folders could not be created: {Problem}", setupProblem);
+        }
+
+        return health;
     }
 
     private void RegisterGlobalExceptionHandlers()
