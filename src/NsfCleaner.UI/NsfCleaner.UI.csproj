@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NsfCleaner.Core\NsfCleaner.Core.csproj" />
+    <ProjectReference Include="..\Nightshift.Design.Wpf\Nightshift.Design.Wpf.csproj" />
   </ItemGroup>
 
   <ItemGroup>

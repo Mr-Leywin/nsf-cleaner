@@ -1,0 +1,152 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Focus ring: keyboard focus only, 3px soft ring around the control (shadcn "focus-visible:ring-3") ===== -->
+    <Style x:Key="Ns.FocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-3" BorderThickness="3" IsHitTestVisible="False"
+                            BorderBrush="{DynamicResource Ns.Brush.RingSoft}"
+                            CornerRadius="{DynamicResource Ns.CornerRadius.Large}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Window and text ===== -->
+    <!-- Windows are derived classes, so an implicit style does not reach them: add Style="{StaticResource Ns.Window}". -->
+    <Style x:Key="Ns.Window" TargetType="Window">
+        <Setter Property="Background" Value="{DynamicResource Ns.Brush.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Foreground}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ns.Font.Sans}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
+    </Style>
+
+    <Style TargetType="Window" BasedOn="{StaticResource Ns.Window}" />
+
+    <Style x:Key="Ns.Text.Title" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ns.Font.Mono}" />
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Foreground}" />
+    </Style>
+    <Style x:Key="Ns.Text.Heading" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ns.Font.Mono}" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Foreground}" />
+    </Style>
+    <Style x:Key="Ns.Text.Body" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Foreground}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Ns.Text.Muted" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.MutedForeground}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Ns.Text.Small" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.MutedForeground}" />
+    </Style>
+    <Style x:Key="Ns.Text.Label" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Foreground}" />
+    </Style>
+    <Style x:Key="Ns.Text.Mono" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ns.Font.Mono}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.MutedForeground}" />
+    </Style>
+
+    <!-- ===== Separator ===== -->
+    <Style TargetType="Separator">
+        <Setter Property="Background" Value="{DynamicResource Ns.Brush.Border}" />
+        <Setter Property="Margin" Value="0,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Scrollbars: slim, no arrows, soft thumb ===== -->
+    <Style x:Key="Ns.ScrollThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Pill" Background="{DynamicResource Brush.ScrollThumb}" CornerRadius="4" Margin="2" />
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource Brush.ScrollThumbHover}" /></Trigger>
+                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource Brush.ScrollThumbHover}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Ns.ScrollPage" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Width" Value="12" />
+        <Setter Property="MinWidth" Value="12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid x:Name="Root" Background="Transparent" SnapsToDevicePixels="True">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Ns.ScrollPage}" Command="ScrollBar.PageUpCommand" /></Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Ns.ScrollPage}" Command="ScrollBar.PageDownCommand" /></Track.IncreaseRepeatButton>
+                            <Track.Thumb><Thumb Style="{StaticResource Ns.ScrollThumb}" /></Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter Property="Width" Value="Auto" />
+                            <Setter Property="MinWidth" Value="0" />
+                            <Setter Property="Height" Value="12" />
+                            <Setter Property="MinHeight" Value="12" />
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            <Setter TargetName="PART_Track" Property="Orientation" Value="Horizontal" />
+                            <Setter TargetName="Root" Property="LayoutTransform">
+                                <Setter.Value><RotateTransform Angle="0" /></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== Tooltip: inverted, compact ===== -->
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource Ns.Brush.Foreground}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ns.Brush.Background}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="HasDropShadow" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                            CornerRadius="{DynamicResource Ns.CornerRadius.Small}" Margin="2">
+                        <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

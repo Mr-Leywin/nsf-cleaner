@@ -1,11 +1,13 @@
 <Application x:Class="NsfCleaner.UI.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ns="clr-namespace:Nightshift.Design.Wpf;assembly=Nightshift.Design.Wpf"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Themes/PureBlack.xaml" />
+                <ns:NsTokens />
+                <ns:NsControls />
                 <ResourceDictionary Source="Themes/Controls.xaml" />
                 <ResourceDictionary Source="Themes/AppResources.xaml" />
             </ResourceDictionary.MergedDictionaries>

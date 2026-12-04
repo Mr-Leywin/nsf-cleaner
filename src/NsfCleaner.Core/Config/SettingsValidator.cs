@@ -42,6 +42,8 @@ public static class SettingsValidator
             cleanup = cleanup with { DefaultMode = DeleteMode.RecycleBin };
         }
 
+        var appearance = NormalizeAppearance(input.Appearance ?? new AppearanceSettings(), issues);
+
         var exclusions = input.Exclusions ?? new ExclusionSettings();
         var userRules = new List<ExclusionRule>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -89,11 +91,61 @@ public static class SettingsValidator
             SchemaVersion = AppSettings.CurrentSchemaVersion,
             Scan = scan,
             Cleanup = cleanup,
+            Appearance = appearance,
             Exclusions = new ExclusionSettings { UserRules = userRules, BuiltInOverrides = overrides },
         };
 
         return (settings, issues);
     }
+
+    private static AppearanceSettings NormalizeAppearance(AppearanceSettings appearance, List<string> issues)
+    {
+        var id = appearance.ThemeId?.Trim();
+        if (string.IsNullOrEmpty(id) || id.Length > 64)
+        {
+            issues.Add("appearance.themeId is empty or too long; using the default theme");
+            id = AppearanceSettings.DefaultThemeId;
+        }
+
+        CustomThemeSettings? custom = null;
+        if (appearance.Custom is { } given)
+        {
+            var mode = given.Mode is CustomThemeSettings.Light or CustomThemeSettings.Dark ? given.Mode : CustomThemeSettings.Dark;
+            if (mode != given.Mode)
+            {
+                issues.Add($"appearance.custom.mode '{given.Mode}' is unknown; using dark");
+            }
+
+            var tokens = new Dictionary<string, string>();
+            foreach (var (name, value) in (given.Tokens ?? new Dictionary<string, string>()).Take(64))
+            {
+                if (IsTokenName(name) && IsHexColor(value))
+                {
+                    tokens[name] = value.ToLowerInvariant();
+                }
+                else
+                {
+                    issues.Add($"appearance.custom token '{name}' dropped: not a valid name or #rrggbb(aa) color");
+                }
+            }
+
+            custom = new CustomThemeSettings { Mode = mode, Tokens = tokens };
+        }
+
+        if (id == AppearanceSettings.CustomThemeId && custom is null)
+        {
+            issues.Add("appearance.themeId is 'custom' but there is no custom theme; using the default theme");
+            id = AppearanceSettings.DefaultThemeId;
+        }
+
+        return appearance with { ThemeId = id, Custom = custom };
+    }
+
+    private static bool IsTokenName(string? name) =>
+        name is { Length: > 2 and <= 40 } && name.StartsWith("--", StringComparison.Ordinal) && name.Skip(2).All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
+    private static bool IsHexColor(string? value) =>
+        value is { Length: 7 or 9 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
 
     private static int Clamp(int value, (int Min, int Max) range, string name, List<string> issues)
     {

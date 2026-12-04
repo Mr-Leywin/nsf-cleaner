@@ -8,7 +8,7 @@ namespace NsfCleaner.UI.Converters;
 
 /// <summary>
 /// Maps a <see cref="RiskLevel"/> to its theme brush (<c>Brush.Risk.{Level}{Suffix}</c>),
-/// so risk colours are only ever defined in PureBlack.xaml.
+/// so risk colours are only ever defined by the theme (Nightshift.Design.Wpf).
 /// </summary>
 [ValueConversion(typeof(RiskLevel), typeof(Brush))]
 public sealed class RiskLevelToBrushConverter : IValueConverter

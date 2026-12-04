@@ -30,12 +30,18 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        DarkTitleBar.Apply(
-            this,
-            caption: (Color)FindResource("Color.Background"),
-            border: (Color)FindResource("Color.Border"));
+        ApplyTitleBar();
+        Nightshift.Design.Wpf.NsThemeManager.ThemeChanged += _ => ApplyTitleBar();
 
         // Any prompt Windows shows while recycling (e.g. "delete permanently?") belongs to this window.
         _recycleBin.OwnerWindow = new WindowInteropHelper(this).Handle;
     }
+
+    /// <summary>Colours the native title bar like the current theme (dark caption for dark themes).</summary>
+    private void ApplyTitleBar() =>
+        DarkTitleBar.Apply(
+            this,
+            caption: (Color)FindResource("Color.Background"),
+            border: (Color)FindResource("Color.Border"),
+            dark: Nightshift.Design.Wpf.NsThemeManager.Current?.IsDark ?? true);
 }

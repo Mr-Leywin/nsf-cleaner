@@ -8,12 +8,12 @@
 
     <!--
         Converters and the view-model → view templates. Merged at application level right after
-        PureBlack.xaml and Controls.xaml (see App.xaml; tests load the same three files). The
-        theme files must stay siblings at that level: nested one level deeper, the StaticResource
-        references in Controls.xaml no longer reach PureBlack.xaml.
+        NsTokens, NsControls and Controls.xaml (see App.xaml; tests load the same files). The
+        theme dictionaries must stay siblings at that level: nested one level deeper, the StaticResource
+        references in Controls.xaml no longer reach them.
     -->
 
-    <!-- Keeps system-drawn fillers (e.g. the corner between two scrollbars) dark. -->
+    <!-- System-drawn fillers (e.g. the corner between two scrollbars) start dark; ThemeService keeps this brush in step with the theme. -->
     <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FF0D0D0D" />
 
     <conv:RiskLevelToBrushConverter x:Key="RiskBrush" />
@@ -49,6 +49,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
         <views:HistoryView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AppearanceViewModel}">
+        <views:AppearanceView />
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
         <views:SettingsView />

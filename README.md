@@ -39,6 +39,7 @@ gider.
   dahil). Her kural için "taramadan tamamen atla" ya da "yalnızca silmeye karşı kilitle".
 - **Geçmiş:** Yapılan her temizliğin kaydı. Ne silindi, ne atlandı ve neden.
 - **Ayarlar:** Eşikler (büyük dosya boyutu, "eski" sayılma süresi vb.) ve varsayılan silme yöntemi.
+- **Görünüm:** Kenar çubuğundaki "Görünüm" sekmesinde 24 hazır renk teması kategorilere ayrılmış kartlarla seçilir (Nightshift Koyu varsayılan). "Sistem" kartları Windows'un açık/koyu ayarını izler. Aynı sekmede 36 rengin her biri açıklamasıyla tek tek ayarlanarak kendi temanı oluşturabilirsin: renk kutusuna tıkla ya da renk kodu yaz, okunabilirlik (WCAG AA) uyarılarını gör, JSON olarak kopyala ya da web sitesindeki editörden içe aktar. Değişiklikler hemen uygulanır ve kaydedilir. Tasarım dili, `src/Nightshift.Design.Wpf` altındaki Nightshift kitidir; tek exe'ye gömülür.
 
 ## Kurulumsuz kullanım
 

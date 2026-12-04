@@ -19,6 +19,40 @@ public sealed record AppSettings
     public CleanupSettings Cleanup { get; init; } = new();
 
     public ExclusionSettings Exclusions { get; init; } = new();
+
+    public AppearanceSettings Appearance { get; init; } = new();
+}
+
+/// <summary>How the app looks. The theme list lives in the UI layer; Core only keeps the chosen id.</summary>
+public sealed record AppearanceSettings
+{
+    /// <summary>Follow the Windows light/dark setting (Nightshift Açık / Koyu).</summary>
+    public const string SystemThemeId = "system";
+
+    /// <summary>The user's own colors (see <see cref="Custom"/>).</summary>
+    public const string CustomThemeId = "custom";
+
+    public const string DefaultThemeId = "nightshift-dark";
+
+    /// <summary>A theme id from the design system, <see cref="SystemThemeId"/> or <see cref="CustomThemeId"/>. An unknown id falls back to the default when applied.</summary>
+    public string ThemeId { get; init; } = DefaultThemeId;
+
+    /// <summary>The user's own theme. Kept even while another theme is selected, so switching back does not lose it.</summary>
+    public CustomThemeSettings? Custom { get; init; }
+}
+
+/// <summary>A theme the user made: every color token (shadcn variable names, "--primary"). The corner radius is not part of it: it is fixed by the design.</summary>
+public sealed record CustomThemeSettings
+{
+    public const string Light = "light";
+
+    public const string Dark = "dark";
+
+    /// <summary><see cref="Light"/> or <see cref="Dark"/>: which side of Windows' title bar and system dialogs it matches.</summary>
+    public string Mode { get; init; } = Dark;
+
+    /// <summary>Token name to "#rrggbb" or "#rrggbbaa".</summary>
+    public IReadOnlyDictionary<string, string> Tokens { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Thresholds used by the classifier.</summary>

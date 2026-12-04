@@ -48,6 +48,7 @@ public static class AppServices
         services.AddSingleton<IElevationService, ElevationService>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<ThemeService>();
         services.AddSingleton<DialogHost>();
         services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogHost>());
         services.AddSingleton<IShellService, ShellService>();
@@ -64,6 +65,7 @@ public static class AppServices
         AddPage<DiskAnalysisViewModel>(services);
         AddPage<ExclusionsViewModel>(services);
         AddPage<HistoryViewModel>(services);
+        AddPage<AppearanceViewModel>(services);
         AddPage<SettingsViewModel>(services);
 
         services.AddSingleton<MainViewModel>();

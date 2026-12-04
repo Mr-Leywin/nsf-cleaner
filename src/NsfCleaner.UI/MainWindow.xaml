@@ -10,8 +10,8 @@
         Width="1440" Height="900"
         MinWidth="1024" MinHeight="680"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Brush.Background}"
-        Foreground="{StaticResource Brush.TextPrimary}"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.TextPrimary}"
         FontFamily="{StaticResource Font.Text}"
         FontSize="14"
         UseLayoutRounding="True">
@@ -29,8 +29,8 @@
         </Grid.ColumnDefinitions>
 
         <!-- Sidebar -->
-        <Border Background="{StaticResource Brush.Surface}"
-                BorderBrush="{StaticResource Brush.Border}"
+        <Border Background="{DynamicResource Brush.Surface}"
+                BorderBrush="{DynamicResource Brush.Border}"
                 BorderThickness="0,0,1,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="24,24,24,28">
@@ -40,12 +40,12 @@
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="16,12,16,20">
                     <!-- The diagnostic log is not where it should be: said at once, not found out later. -->
-                    <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="8" BorderThickness="1"
-                            Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                    <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                            Background="{DynamicResource Brush.Tone.Warning.Tint}" BorderBrush="{DynamicResource Brush.Tone.Warning}"
                             Visibility="{Binding HasLogProblem, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{StaticResource Brush.Tone.Warning}" Text="&#xE7BA;" />
+                                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.Tone.Warning}" Text="&#xE7BA;" />
                                 <TextBlock Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" Text="Günlük sorunu" />
                             </StackPanel>
                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding LogProblem}" />
@@ -56,15 +56,15 @@
                     </Border>
 
                     <!-- Who the app runs as, and the one-click way up. -->
-                    <Border Padding="10,8" CornerRadius="8" BorderThickness="1">
+                    <Border Padding="10,8" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                <Setter Property="Background" Value="{DynamicResource Brush.SurfaceRaised}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsElevated}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource Brush.Tone.Warning.Tint}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Tone.Warning}" />
+                                        <Setter Property="Background" Value="{DynamicResource Brush.Tone.Warning.Tint}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Tone.Warning}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -74,10 +74,10 @@
                                 <TextBlock FontSize="13" Text="&#xEA18;">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
-                                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsElevated}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Tone.Warning}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Tone.Warning}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -124,10 +124,10 @@
 
     <!-- Dialog layer -->
     <Grid Visibility="{Binding Dialogs.HasDialog, Converter={StaticResource BoolToVisibility}}"
-          Background="{StaticResource Brush.Backdrop}">
+          Background="{DynamicResource Brush.Backdrop}">
         <Border MaxWidth="760" MinWidth="460" Margin="48" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.BorderStrong}"
-                BorderThickness="1" CornerRadius="12" Padding="28,24"
+                Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}"
+                BorderThickness="1" CornerRadius="{DynamicResource Ns.CornerRadius.Large}" Padding="28,24"
                 KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"
                 KeyboardNavigation.DirectionalNavigation="Contained">
             <ContentControl Focusable="False" Content="{Binding Dialogs.Current}" />

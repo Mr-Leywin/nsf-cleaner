@@ -26,12 +26,12 @@
             </DockPanel>
 
             <!-- Open programs whose caches are cleaned -->
-            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="10" BorderThickness="1"
-                    Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="{DynamicResource Ns.CornerRadius}" BorderThickness="1"
+                    Background="{DynamicResource Brush.Tone.Warning.Tint}" BorderBrush="{DynamicResource Brush.Tone.Warning}"
                     Visibility="{Binding HasRunningApps, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" Margin="0,1,12,0" VerticalAlignment="Top"
-                               Foreground="{StaticResource Brush.Tone.Warning}" Text="&#xE7BA;" />
+                               Foreground="{DynamicResource Brush.Tone.Warning}" Text="&#xE7BA;" />
                     <StackPanel>
                         <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding RunningAppsText}" />
                         <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,3,0,0"
@@ -41,8 +41,8 @@
             </Border>
 
             <!-- Scan error -->
-            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="10" BorderThickness="1"
-                    Background="{StaticResource Brush.Tone.Danger.Tint}" BorderBrush="{StaticResource Brush.Danger}"
+            <Border Margin="0,0,0,16" Padding="14,12" CornerRadius="{DynamicResource Ns.CornerRadius}" BorderThickness="1"
+                    Background="{DynamicResource Brush.Tone.Danger.Tint}" BorderBrush="{DynamicResource Brush.Danger}"
                     Visibility="{Binding LastError, Converter={StaticResource HasValueToVisibility}}">
                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding LastError}" />
             </Border>
@@ -62,7 +62,7 @@
                                 <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -74,17 +74,17 @@
                                               AutomationProperties.Name="{Binding DisplayName, StringFormat='{}{0} taransın'}"
                                               ToolTip="Taramaya dahil et" />
                                     <Border DockPanel.Dock="Right" Style="{StaticResource Pill}"
-                                            Background="{StaticResource Brush.Accent.Tint}" BorderBrush="{StaticResource Brush.Accent}"
+                                            Background="{DynamicResource Brush.Accent.Tint}" BorderBrush="{DynamicResource Brush.Accent}"
                                             Visibility="{Binding IsSystemDrive, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{StaticResource Brush.Accent}" Text="Sistem" />
+                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{DynamicResource Brush.Accent}" Text="Sistem" />
                                     </Border>
                                     <Border DockPanel.Dock="Right" Style="{StaticResource Pill}"
-                                            Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.BorderStrong}"
+                                            Background="{DynamicResource Brush.SurfaceRaised}" BorderBrush="{DynamicResource Brush.BorderStrong}"
                                             Visibility="{Binding IsRemovable, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{StaticResource Brush.TextSecondary}" Text="Çıkarılabilir" />
+                                        <TextBlock Style="{StaticResource Text.Pill}" Foreground="{DynamicResource Brush.TextSecondary}" Text="Çıkarılabilir" />
                                     </Border>
                                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" Margin="0,0,10,0"
-                                               Foreground="{StaticResource Brush.TextSecondary}" Text="&#xEDA2;" />
+                                               Foreground="{DynamicResource Brush.TextSecondary}" Text="&#xEDA2;" />
                                     <TextBlock Style="{StaticResource Text.SectionTitle}" VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" Text="{Binding DisplayName}" />
                                 </DockPanel>
@@ -99,7 +99,7 @@
                                 </DockPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0"
-                                               Foreground="{StaticResource Brush.TextMuted}" Text="&#xE74D;" />
+                                               Foreground="{DynamicResource Brush.TextMuted}" Text="&#xE74D;" />
                                     <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding RecycleBinText}" />
                                 </StackPanel>
                             </StackPanel>
@@ -130,7 +130,7 @@
                                 <CheckBox Margin="0,0,22,6" FontSize="13" IsChecked="{Binding FindOrphanedAppData}" Content="Kalıntı uygulama verilerini ara"
                                           ToolTip="Kaldırılmış programlardan kalmış olabilecek uygulama verisi klasörlerini Seviye 3'te (inceleme gerekli) listeler." />
                             </WrapPanel>
-                            <TextBlock Margin="0,0,0,10" FontSize="12" Foreground="{StaticResource Brush.Tone.Warning}" TextWrapping="Wrap"
+                            <TextBlock Margin="0,0,0,10" FontSize="12" Foreground="{DynamicResource Brush.Tone.Warning}" TextWrapping="Wrap"
                                        Text="{Binding ScopeMessage}" Visibility="{Binding ScopeMessage, Converter={StaticResource HasValueToVisibility}}" />
                             <WrapPanel>
                                 <Button Style="{StaticResource Button.Primary}" Margin="0,0,8,8" Command="{Binding ScanDrivesCommand}">
@@ -187,7 +187,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Text.Icon}" FontSize="18" Margin="0,0,10,0"
-                                       Foreground="{StaticResource Brush.TextSecondary}" Text="&#xE74D;" />
+                                       Foreground="{DynamicResource Brush.TextSecondary}" Text="&#xE74D;" />
                             <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Geri Dönüşüm Kutusu" />
                         </StackPanel>
                         <TextBlock Margin="0,12,0,0" FontSize="24" FontWeight="SemiBold" Text="{Binding RecycleBinText}" />
@@ -232,8 +232,8 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:LevelSummary}">
-                                <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="8" BorderThickness="1"
-                                        Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}">
+                                <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                                        Background="{DynamicResource Brush.SurfaceRaised}" BorderBrush="{DynamicResource Brush.Border}">
                                     <StackPanel>
                                         <Border Style="{StaticResource Pill}"
                                                 Background="{Binding Info.Level, Converter={StaticResource RiskTintBrush}}"
@@ -242,7 +242,7 @@
                                                        Foreground="{Binding Info.Level, Converter={StaticResource RiskBrush}}"
                                                        Text="{Binding Info.Badge}" />
                                         </Border>
-                                        <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Info.Title}" />
+                                        <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding Info.Title}" />
                                         <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding SizeText}" />
                                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding CountText}" />
                                     </StackPanel>
@@ -250,7 +250,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Margin="0,14,0,0" FontSize="13" Foreground="{StaticResource Brush.Risk.Safe}" Text="{Binding ReadyToCleanText}" />
+                    <TextBlock Margin="0,14,0,0" FontSize="13" Foreground="{DynamicResource Brush.Risk.Safe}" Text="{Binding ReadyToCleanText}" />
                 </StackPanel>
             </Border>
 
