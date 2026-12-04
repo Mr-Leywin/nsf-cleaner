@@ -88,6 +88,15 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>Whether two settings hold the same values apart from the appearance (compared by content, not by reference).</summary>
+    public static bool SameExceptAppearance(AppSettings a, AppSettings b) =>
+        JsonSerializer.Serialize(a with { Appearance = new AppearanceSettings() }, JsonOptions) ==
+        JsonSerializer.Serialize(b with { Appearance = new AppearanceSettings() }, JsonOptions);
+
+    /// <summary>Whether two settings hold the same appearance.</summary>
+    public static bool SameAppearance(AppSettings a, AppSettings b) =>
+        JsonSerializer.Serialize(a.Appearance, JsonOptions) == JsonSerializer.Serialize(b.Appearance, JsonOptions);
+
     public void Save(AppSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

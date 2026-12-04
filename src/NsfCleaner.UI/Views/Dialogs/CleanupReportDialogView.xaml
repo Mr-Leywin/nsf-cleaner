@@ -39,8 +39,8 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type dlg:ReportTile}">
-                    <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="8" BorderThickness="1"
-                            Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}">
+                    <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                            Background="{DynamicResource Brush.SurfaceRaised}" BorderBrush="{DynamicResource Brush.Border}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Label}" />
                             <TextBlock Margin="0,4,0,0" FontSize="20" FontWeight="SemiBold"
@@ -65,7 +65,7 @@
         </Border>
 
         <!-- Items -->
-        <Border Grid.Row="3" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}" MinHeight="120">
+        <Border Grid.Row="3" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" MinHeight="120">
             <ListBox Style="{StaticResource ResultsList}" Padding="4" ItemsSource="{Binding VisibleRows}"
                      AutomationProperties.Name="İşlenen öğeler">
                 <ListBox.ItemTemplate>
@@ -87,7 +87,7 @@
                             <TextBlock Grid.Column="1" Margin="12,0" FontSize="12" VerticalAlignment="Top" TextWrapping="Wrap"
                                        Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding OutcomeText}" />
                             <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Top" HorizontalAlignment="Right"
-                                       Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding SizeText}" />
+                                       Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding SizeText}" />
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

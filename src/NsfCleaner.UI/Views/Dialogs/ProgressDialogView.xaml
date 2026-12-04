@@ -18,7 +18,7 @@
                    Visibility="{Binding HasCurrentPath, Converter={StaticResource BoolToVisibility}}" />
         <ProgressBar Margin="0,14,0,0" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
                      AutomationProperties.Name="İlerleme" />
-        <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}"
+        <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}"
                    Text="{Binding ItemDetail}" AutomationProperties.Name="Bu öğedeki ilerleme"
                    Visibility="{Binding HasItemDetail, Converter={StaticResource BoolToVisibility}}" />
         <DockPanel Margin="0,12,0,0">

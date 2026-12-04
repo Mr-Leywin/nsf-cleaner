@@ -15,7 +15,7 @@
         <Border Style="{StaticResource Card}">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource Text.Icon}" Margin="0,0,12,0"
-                           Foreground="{StaticResource Brush.Accent}" Text="&#xE946;" />
+                           Foreground="{DynamicResource Brush.Accent}" Text="&#xE946;" />
                 <TextBlock Style="{StaticResource Text.Body}" VerticalAlignment="Center"
                            Text="{Binding UnderConstructionNote}" />
             </DockPanel>

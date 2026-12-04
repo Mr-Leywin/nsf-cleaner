@@ -42,6 +42,9 @@ public partial class App : Application
             Log.Warning("Settings loaded with {IssueCount} issue(s); reset: {WasReset}", settings.Issues.Count, settings.WasReset);
         }
 
+        // Before the first window exists, so it opens in the saved theme.
+        _services.GetRequiredService<ThemeService>().Start();
+
         var window = _services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();

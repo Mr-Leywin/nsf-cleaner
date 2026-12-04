@@ -40,7 +40,7 @@
         <!-- Nothing yet -->
         <StackPanel Grid.Row="1" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{Binding HasSessions, Converter={StaticResource InverseBoolToVisibility}}">
-            <TextBlock Style="{StaticResource Text.Icon}" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}" Text="&#xE81C;" />
+            <TextBlock Style="{StaticResource Text.Icon}" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" Text="&#xE81C;" />
             <TextBlock Style="{StaticResource Text.SectionTitle}" FontSize="20" Margin="0,16,0,0" HorizontalAlignment="Center" Text="Henüz kayıt yok" />
             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,8,0,0" TextAlignment="Center"
                        Text="Her temizlik ve simülasyon, öğe öğe bir denetim kaydına yazılır ve burada listelenir. Kayıtlar yalnızca bu bilgisayarda tutulur." />
@@ -54,7 +54,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Sessions -->
-            <Border CornerRadius="10" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}" Background="{StaticResource Brush.Background}">
+            <Border CornerRadius="{DynamicResource Ns.CornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.Background}">
                 <ListBox Style="{StaticResource PlainList}" Padding="6" ItemsSource="{Binding Sessions}"
                          SelectedItem="{Binding SelectedSession, Mode=TwoWay}" AutomationProperties.Name="Temizlik oturumları">
                     <ListBox.ItemTemplate>
@@ -69,7 +69,7 @@
                                         <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding DateText}" />
                                         <TextBlock Style="{StaticResource Text.Caption}" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding AgeText}" />
                                     </StackPanel>
-                                    <TextBlock FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding ModeText}" />
+                                    <TextBlock FontSize="12" Margin="0,3,0,0" Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding ModeText}" />
                                     <TextBlock Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="{Binding CountsText}" />
                                     <TextBlock FontSize="11" Margin="0,3,0,0" Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding StatusText}" />
                                 </StackPanel>
@@ -120,8 +120,8 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type dlg:ReportTile}">
-                                    <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="8" BorderThickness="1"
-                                            Background="{StaticResource Brush.SurfaceRaised}" BorderBrush="{StaticResource Brush.Border}">
+                                    <Border Margin="0,0,10,0" Padding="14,12" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                                            Background="{DynamicResource Brush.SurfaceRaised}" BorderBrush="{DynamicResource Brush.Border}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Label}" />
                                             <TextBlock Margin="0,4,0,0" FontSize="18" FontWeight="SemiBold"
@@ -144,10 +144,10 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Grid.Row="3" Margin="0,0,0,8" FontSize="12" Foreground="{StaticResource Brush.Danger}" Text="{Binding DetailError}"
+                        <TextBlock Grid.Row="3" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource Brush.Danger}" Text="{Binding DetailError}"
                                    Visibility="{Binding DetailError, Converter={StaticResource HasValueToVisibility}}" />
 
-                        <Border Grid.Row="4" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Brush.Border}">
+                        <Border Grid.Row="4" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}">
                             <ListBox Style="{StaticResource ResultsList}" Padding="4" ItemsSource="{Binding VisibleDetails}" AutomationProperties.Name="Oturumdaki öğeler">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type dlg:CleanupResultRow}">
@@ -167,7 +167,7 @@
                                             <TextBlock Grid.Column="1" Margin="12,0" FontSize="12" VerticalAlignment="Top" TextWrapping="Wrap"
                                                        Foreground="{Binding Tone, Converter={StaticResource ToneBrush}}" Text="{Binding OutcomeText}" />
                                             <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Top" HorizontalAlignment="Right"
-                                                       Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding SizeText}" />
+                                                       Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding SizeText}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>

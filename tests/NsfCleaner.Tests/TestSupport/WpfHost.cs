@@ -34,7 +34,7 @@ internal static class WpfHost
         return list;
     }
 
-    /// <summary>Lays out <paramref name="view"/> on black at the given size and renders it.</summary>
+    /// <summary>Lays out <paramref name="view"/> on the theme background at the given size and renders it.</summary>
     public static BitmapSource Render(FrameworkElement view, double width, double height)
     {
         var host = new System.Windows.Controls.Border
@@ -45,6 +45,7 @@ internal static class WpfHost
             Padding = new Thickness(24),
             Child = view,
         };
+        host.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Brush.Background");
         TextElement.SetFontFamily(host, (FontFamily)System.Windows.Application.Current.FindResource("Font.Text"));
         TextElement.SetFontSize(host, 14);
         TextElement.SetForeground(host, (Brush)System.Windows.Application.Current.FindResource("Brush.TextPrimary"));
@@ -97,7 +98,11 @@ internal static class WpfHost
                 // A plain Application, never the app's own: App.OnStartup would run as soon as the
                 // dispatcher starts (real settings, real log folder, a real window).
                 var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                foreach (var file in new[] { "PureBlack", "Controls", "AppResources" }) // same order as App.xaml
+                app.Resources.MergedDictionaries.Add(new Nightshift.Design.Wpf.NsTokens());
+                app.Resources.MergedDictionaries.Add(new Nightshift.Design.Wpf.NsControls());
+                // NSFCLEANER_THEME picks the theme for snapshots (default: Nightshift Koyu).
+                Nightshift.Design.Wpf.NsThemeManager.Initialize(app, Environment.GetEnvironmentVariable("NSFCLEANER_THEME") ?? "nightshift-dark");
+                foreach (var file in new[] { "Controls", "AppResources" }) // same order as App.xaml
                 {
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary
                     {

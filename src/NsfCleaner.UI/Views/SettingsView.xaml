@@ -20,8 +20,8 @@
                 <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,6,0,20" Text="{Binding Description}" />
 
                 <!-- Settings file was repaired -->
-                <Border Margin="0,0,0,16" Padding="14,10" CornerRadius="8" BorderThickness="1"
-                        Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}"
+                <Border Margin="0,0,0,16" Padding="14,10" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                        Background="{DynamicResource Brush.Tone.Warning.Tint}" BorderBrush="{DynamicResource Brush.Tone.Warning}"
                         Visibility="{Binding LoadNotice, Converter={StaticResource HasValueToVisibility}}">
                     <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding LoadNotice}" />
                 </Border>
@@ -32,10 +32,10 @@
                         <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="22" Margin="0,0,16,0" VerticalAlignment="Top">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceRaised}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsElevated}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource Brush.Tone.Warning.Tint}" />
+                                            <Setter Property="Background" Value="{DynamicResource Brush.Tone.Warning.Tint}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -43,10 +43,10 @@
                             <TextBlock FontSize="20" HorizontalAlignment="Center" Text="&#xEA18;">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsElevated}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource Brush.Tone.Warning}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Tone.Warning}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -84,7 +84,7 @@
                                     </RadioButton>
                                     <RadioButton Style="{StaticResource Segment}" GroupName="DefaultMode" IsChecked="{Binding IsPermanentDefault}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource Brush.Danger}" Text="&#xE7BA;" />
+                                            <TextBlock Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{DynamicResource Brush.Danger}" Text="&#xE7BA;" />
                                             <TextBlock Text="Kalıcı sil" />
                                         </StackPanel>
                                     </RadioButton>
@@ -97,7 +97,7 @@
                             </StackPanel>
                         </DockPanel>
 
-                        <Border Height="1" Margin="0,16" Background="{StaticResource Brush.Border}" />
+                        <Border Height="1" Margin="0,16" Background="{DynamicResource Brush.Border}" />
 
                         <DockPanel>
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="16,0,0,0"
@@ -107,8 +107,8 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontWeight="SemiBold" Text="Seviye 1–2 önbelleklerini doğrudan sil" />
                                     <Border Style="{StaticResource Pill}" Margin="10,0,0,0" Padding="7,1"
-                                            Background="{StaticResource Brush.Tone.Warning.Tint}" BorderBrush="{StaticResource Brush.Tone.Warning}">
-                                        <TextBlock Style="{StaticResource Text.Pill}" FontSize="10" Foreground="{StaticResource Brush.Tone.Warning}" Text="Varsayılan: kapalı" />
+                                            Background="{DynamicResource Brush.Tone.Warning.Tint}" BorderBrush="{DynamicResource Brush.Tone.Warning}">
+                                        <TextBlock Style="{StaticResource Text.Pill}" FontSize="10" Foreground="{DynamicResource Brush.Tone.Warning}" Text="Varsayılan: kapalı" />
                                     </Border>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextWrapping="Wrap"
@@ -135,7 +135,7 @@
                                         <StackPanel Margin="0,0,16,0">
                                             <TextBlock FontWeight="SemiBold" Text="{Binding Label}" />
                                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding Description}" />
-                                            <TextBlock FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Brush.Danger}" Text="{Binding Error}"
+                                            <TextBlock FontSize="12" Margin="0,3,0,0" Foreground="{DynamicResource Brush.Danger}" Text="{Binding Error}"
                                                        Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Top">
@@ -143,7 +143,7 @@
                                                 <TextBox Width="110" Height="34" Padding="10,0" VerticalContentAlignment="Center" TextAlignment="Right"
                                                          AutomationProperties.Name="{Binding Label}"
                                                          Text="{Binding Text, UpdateSourceTrigger=PropertyChanged, Delay=500}" />
-                                                <TextBlock Width="36" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Unit}" />
+                                                <TextBlock Width="36" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" Text="{Binding Unit}" />
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" HorizontalAlignment="Left" Text="{Binding DefaultText}" />
                                         </StackPanel>
@@ -163,15 +163,15 @@
                         <TextBox Style="{StaticResource TextBox.Selectable}" Text="{Binding SettingsFile, Mode=OneWay}" AutomationProperties.Name="Ayar dosyası" />
 
                         <!-- Diagnostic log: where it goes and whether it is written -->
-                        <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="8" BorderThickness="1">
+                        <Border Margin="0,12,0,0" Padding="12,10" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{StaticResource Brush.SurfaceRaised}" />
-                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceRaised}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasLogProblem}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource Brush.Tone.Warning.Tint}" />
-                                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Tone.Warning}" />
+                                            <Setter Property="Background" Value="{DynamicResource Brush.Tone.Warning.Tint}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Tone.Warning}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -182,18 +182,18 @@
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
                                                 <Setter Property="Text" Value="&#xE73E;" />
-                                                <Setter Property="Foreground" Value="{StaticResource Brush.Risk.Safe}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Risk.Safe}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding HasLogProblem}" Value="True">
                                                         <Setter Property="Text" Value="&#xE7BA;" />
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Tone.Warning}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Tone.Warning}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
                                     <TextBlock Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Text="Günlük" />
-                                    <TextBlock Margin="10,0,0,0" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap"
+                                    <TextBlock Margin="10,0,0,0" FontSize="13" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap"
                                                MaxWidth="700" Text="{Binding LogStatus}" AutomationProperties.Name="Günlük durumu" />
                                 </StackPanel>
                                 <TextBox Style="{StaticResource TextBox.Selectable}" Margin="0,6,0,0" Text="{Binding LogFile, Mode=OneWay}"
@@ -234,13 +234,13 @@
         </ScrollViewer>
 
         <!-- Status -->
-        <Border Grid.Row="1" Margin="0,10,0,0" Padding="12,8" CornerRadius="8" BorderThickness="1"
-                Background="{StaticResource Brush.Accent.Tint}" BorderBrush="{StaticResource Brush.Accent}"
+        <Border Grid.Row="1" Margin="0,10,0,0" Padding="12,8" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1"
+                Background="{DynamicResource Brush.Accent.Tint}" BorderBrush="{DynamicResource Brush.Accent}"
                 Visibility="{Binding StatusMessage, Converter={StaticResource HasValueToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" FontSize="10" Padding="5"
                         Command="{Binding DismissStatusCommand}" ToolTip="Kapat" Content="&#xE711;" />
-                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Margin="0,0,10,0" Foreground="{StaticResource Brush.Accent}" Text="&#xE946;" />
+                <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Margin="0,0,10,0" Foreground="{DynamicResource Brush.Accent}" Text="&#xE946;" />
                 <TextBlock FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusMessage}" />
             </DockPanel>
         </Border>
