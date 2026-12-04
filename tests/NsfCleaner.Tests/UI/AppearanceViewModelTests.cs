@@ -19,6 +19,15 @@ public class AppearanceViewModelTests
         return Task.CompletedTask;
     });
 
+    private static void WaitUntil(Func<bool> done)
+    {
+        for (var i = 0; i < 40 && !done(); i++)
+        {
+            Thread.Sleep(20);
+            WpfHost.DoEvents();
+        }
+    }
+
     private static Color Primary => (Color)Application.Current.FindResource("Ns.Color.Primary");
 
     private static TokenRowViewModel Row(AppearanceViewModel page, string token) =>
@@ -42,6 +51,61 @@ public class AppearanceViewModelTests
     });
 
     [Fact]
+    public Task Changing_the_theme_does_not_wake_the_rest_of_the_app() => Run((ui, page) =>
+    {
+        // Every other page listens to Changed (the results list re-checks every item against the exclusions on it),
+        // so a theme change, which is frequent and must feel instant, only raises AppearanceChanged.
+        var changed = 0;
+        var appearance = 0;
+        ui.Settings.Changed += (_, _) => changed++;
+        ui.Settings.AppearanceChanged += (_, _) => appearance++;
+
+        page.SelectThemeCommand.Execute("dracula");
+        Assert.Equal((0, 1), (changed, appearance));
+
+        page.IsLightMode = true; // custom theme edits are appearance too
+        page.FlushPendingSave();
+        Assert.Equal(0, changed);
+
+        ui.Settings.Update(s => s with { Scan = s.Scan with { FindDuplicates = !s.Scan.FindDuplicates } });
+        Assert.Equal(1, changed);
+    });
+
+    [Fact]
+    public Task Clicking_through_many_cards_quickly_draws_only_the_newest_theme() => Run((ui, page) =>
+    {
+        // Each theme change repaints the whole window; applying every one of a burst of clicks froze the UI.
+        ui.Get<NsfCleaner.UI.Services.ThemeService>().Start();
+        var applied = 0;
+        void Count(NsTheme _) => applied++;
+        NsThemeManager.ThemeChanged += Count;
+        try
+        {
+            WpfHost.DoEvents();
+            applied = 0;
+            var ids = new[] { "sakura-light", "dracula", "nightshift-light", "terra-dark", "contrast-light" };
+            for (var i = 0; i < 30; i++)
+            {
+                page.SelectThemeCommand.Execute(ids[i % ids.Length]);
+            }
+
+            for (var i = 0; i < 20 && NsThemeManager.Current?.Id != "contrast-light"; i++)
+            {
+                Thread.Sleep(50);
+                WpfHost.DoEvents();
+            }
+
+            Assert.Equal("contrast-light", NsThemeManager.Current?.Id); // the last one wins
+            Assert.Equal("contrast-light", ui.Settings.Current.Appearance.ThemeId);
+            Assert.InRange(applied, 1, 3); // not 30
+        }
+        finally
+        {
+            NsThemeManager.ThemeChanged -= Count;
+        }
+    });
+
+    [Fact]
     public Task Picking_a_card_saves_the_theme_and_moves_the_mark() => Run((ui, page) =>
     {
         page.SelectThemeCommand.Execute("sakura-light");
@@ -60,6 +124,7 @@ public class AppearanceViewModelTests
     {
         var before = Primary;
         Row(page, "--primary").Text = "255,120,153"; // any notation is accepted
+        WaitUntil(() => Primary != before); // drawn right after the input already waiting (never later than a fraction of a second)
 
         Assert.NotEqual(before, Primary);
         Assert.Equal(Color.FromRgb(255, 120, 153), Primary);

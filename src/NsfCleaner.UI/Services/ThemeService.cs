@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Nightshift.Design.Wpf;
 using NsfCleaner.Core.Config;
 
@@ -15,11 +17,15 @@ public sealed class ThemeService
     private readonly SettingsService _settings;
     private string? _applied;
     private bool _started;
+    private static readonly TimeSpan MinGap = TimeSpan.FromMilliseconds(150);
+    private bool _scheduled;
+    private long _lastRun = Stopwatch.GetTimestamp() - Stopwatch.Frequency; // long ago
+    private CustomThemeSettings? _preview;
 
     public ThemeService(SettingsService settings)
     {
         _settings = settings;
-        _settings.Changed += (_, _) => OnSettingsChanged();
+        _settings.AppearanceChanged += (_, _) => OnSettingsChanged();
     }
 
     /// <summary>Applies the saved theme. Call before the first window is created.</summary>
@@ -34,27 +40,83 @@ public sealed class ThemeService
     // Settings can change from any thread; the theme is applied on the UI thread, and only once the service has started.
     private void OnSettingsChanged()
     {
-        if (!_started || Application.Current is not { } app)
+        if (!_started)
         {
             return;
         }
 
-        if (app.Dispatcher.CheckAccess())
+        _preview = null;
+        Schedule();
+    }
+
+    /// <summary>Shows the user's colors (no save) as soon as the UI has dealt with the input already waiting. Saving the same colors afterwards changes nothing visible.</summary>
+    public void PreviewCustom(CustomThemeSettings custom)
+    {
+        _preview = custom;
+        Schedule();
+    }
+
+    /// <summary>
+    /// Applying a theme repaints the whole window (50 to 100 ms), so someone clicking through the cards, or dragging in the
+    /// color picker, would queue more work than the UI can do and freeze it. Changes are therefore applied at most once per
+    /// <see cref="MinGap"/>, and only the newest one: the ones in between are never drawn. The first change after a pause
+    /// is applied as soon as the input already waiting has been handled.
+    /// </summary>
+    private void Schedule()
+    {
+        if (Application.Current is not { } app)
         {
-            Apply();
+            return;
+        }
+
+        lock (this)
+        {
+            if (_scheduled)
+            {
+                return;
+            }
+
+            _scheduled = true;
+        }
+
+        var wait = MinGap - Stopwatch.GetElapsedTime(_lastRun);
+        if (wait <= TimeSpan.Zero)
+        {
+            app.Dispatcher.BeginInvoke(DispatcherPriority.Input, Run);
+            return;
+        }
+
+        app.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            var timer = new DispatcherTimer(DispatcherPriority.Input) { Interval = wait };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                Run();
+            };
+            timer.Start();
+        });
+    }
+
+    private void Run()
+    {
+        lock (this)
+        {
+            _scheduled = false;
+        }
+
+        _lastRun = Stopwatch.GetTimestamp();
+        if (_preview is { } custom)
+        {
+            _preview = null;
+            NsThemeManager.StopFollowingSystem();
+            _applied = Key(AppearanceSettings.CustomThemeId, custom);
+            NsThemeManager.ApplyTokens("Özel tema", custom.Mode, Complete(custom));
         }
         else
         {
-            app.Dispatcher.BeginInvoke(Apply);
+            Apply();
         }
-    }
-
-    /// <summary>Shows the user's colors right away (no save). Saving the same colors afterwards changes nothing visible.</summary>
-    public void PreviewCustom(CustomThemeSettings custom)
-    {
-        NsThemeManager.StopFollowingSystem();
-        _applied = Key(AppearanceSettings.CustomThemeId, custom);
-        NsThemeManager.ApplyTokens("Özel tema", custom.Mode, Complete(custom));
     }
 
     /// <summary>The 36 tokens of a custom theme; anything it does not define comes from Nightshift Koyu / Açık.</summary>

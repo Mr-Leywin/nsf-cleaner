@@ -46,7 +46,7 @@ public static class NsThemeManager
     public static void Apply(NsTheme theme)
     {
         if (_app is null) throw new InvalidOperationException("Call NsThemeManager.Initialize first.");
-        foreach (var dict in Dictionaries) Fill(dict, theme);
+        Swap(theme);
         Current = theme;
         NsTitleBar.Hook();
         NsTitleBar.ApplyAll();
@@ -102,6 +102,32 @@ public static class NsThemeManager
         app.Dispatcher.BeginInvoke(() => Apply(id));
     }
 
+    /// <summary>
+    /// Puts a theme into every tokens dictionary. Changing hundreds of entries one by one makes WPF walk the whole visual tree
+    /// for each of them (seconds on a busy page). So the new values are built in a fresh dictionary off the tree and swapped in
+    /// with a single change; only a dictionary that is not part of the application resources is filled in place.
+    /// </summary>
+    private static void Swap(NsTheme theme)
+    {
+        var merged = _app?.Resources.MergedDictionaries;
+        for (var i = 0; i < Dictionaries.Count; i++)
+        {
+            var old = Dictionaries[i];
+            var at = merged?.IndexOf(old) ?? -1;
+            if (at < 0)
+            {
+                Fill(old, theme);
+                continue;
+            }
+
+            var fresh = new NsTokens(theme);
+            foreach (System.Collections.DictionaryEntry entry in old)
+                if (!fresh.Contains(entry.Key)) fresh[entry.Key] = entry.Value;   // fonts and radii: the same instances, nothing to re-measure
+            merged![at] = fresh;
+            Dictionaries[i] = fresh;
+        }
+    }
+
     /// <summary>Writes a theme into one tokens dictionary.</summary>
     internal static void Fill(ResourceDictionary dict, NsTheme theme)
     {
@@ -129,7 +155,14 @@ public sealed class NsTokens : ResourceDictionary
     {
         NsThemeManager.Fill(this, NsThemeManager.Find(NsThemeManager.DefaultThemeId)!);
         NsThemeManager.Register(this);
+        AddFixedResources();
+    }
 
+    /// <summary>A copy holding only the given theme's colors and brushes, built off the tree for <see cref="NsThemeManager"/> to swap in.</summary>
+    internal NsTokens(NsTheme theme) => NsThemeManager.Fill(this, theme);
+
+    private void AddFixedResources()
+    {
         // Corner radius is one fixed value of the design, not part of any theme: nobody changes it, themes do not carry it.
         this["Ns.CornerRadius"] = new CornerRadius(12);
         this["Ns.CornerRadius.Small"] = new CornerRadius(7);

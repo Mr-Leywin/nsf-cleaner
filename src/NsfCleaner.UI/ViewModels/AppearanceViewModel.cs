@@ -225,7 +225,7 @@ public sealed partial class AppearanceViewModel : PageViewModel
         }
 
         Groups = groups;
-        _settings.Changed += OnSettingsChanged;
+        _settings.AppearanceChanged += OnSettingsChanged;
         Load();
     }
 
