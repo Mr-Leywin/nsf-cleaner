@@ -22,11 +22,13 @@ public sealed partial class MainViewModel : ObservableObject
         AdminRestartFlow admin,
         ScanWorkflow workflow,
         CleanupRunner runner,
-        LogHealth log)
+        LogHealth log,
+        UpdateService updates)
     {
         _navigation = navigation;
         _admin = admin;
         _log = log;
+        Updates = updates;
         Dialogs = dialogs;
         Pages = [.. pages];
         IsElevated = elevation.IsElevated;
@@ -88,6 +90,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Opens Ayarlar, where the log's file and the full reason are shown.</summary>
     [RelayCommand]
     private void ShowLogDetails() => _navigation.NavigateTo<SettingsViewModel>();
+
+    /// <summary>A newer release (sidebar card) and the update actions.</summary>
+    public UpdateService Updates { get; }
+
+    /// <summary>Opens Ayarlar, where the update card is.</summary>
+    [RelayCommand]
+    private void ShowUpdateDetails() => _navigation.NavigateTo<SettingsViewModel>();
 
     private void OnNavigationPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -3,6 +3,7 @@ using NsfCleaner.Core.Config;
 using NsfCleaner.Core.Deletion;
 using NsfCleaner.Core.Drives;
 using NsfCleaner.Core.Paths;
+using NsfCleaner.Core.Updates;
 using NsfCleaner.UI.Services;
 using NsfCleaner.UI.ViewModels;
 using NsfCleaner.UI.ViewModels.Dialogs;
@@ -43,6 +44,8 @@ internal sealed class UiHarness : IDisposable
         services.Replace(ServiceDescriptor.Singleton<IDriveSource>(new FakeDriveSource(Mock.RootPath)));
         services.Replace(ServiceDescriptor.Singleton<IInstalledSoftwareCatalog>(new FakeSoftwareCatalog()));
         services.Replace(ServiceDescriptor.Singleton<IElevationService>(Elevation));
+        services.Replace(ServiceDescriptor.Singleton<IUpdateClient>(UpdateClient));
+        services.Replace(ServiceDescriptor.Singleton<IAppUpdater>(Updater));
         _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         // Small thresholds so tiny mock files show up as large files and duplicates.
@@ -65,6 +68,14 @@ internal sealed class UiHarness : IDisposable
 
     /// <summary>Set <see cref="FakeElevationService.IsElevated"/> before the first view-model is used.</summary>
     public FakeElevationService Elevation { get; } = new();
+
+    /// <summary>Stands in for GitHub: tests never touch the network.</summary>
+    public FakeUpdateClient UpdateClient { get; } = new();
+
+    /// <summary>Stands in for the exe swap and restart: tests never replace or start an exe.</summary>
+    public FakeAppUpdater Updater { get; } = new();
+
+    public UpdateService Updates => Get<UpdateService>();
 
     public AppPaths AppPaths => Get<AppPaths>();
 
@@ -101,6 +112,7 @@ internal sealed class UiHarness : IDisposable
         Dashboard.OnNavigatedFrom();
         _provider.Dispose();
         Bin.Dispose();
+        Updater.Dispose();
         Mock.Dispose();
     }
 }
@@ -190,6 +202,88 @@ internal sealed class FakeShellService : IShellService
     public void OpenRecycleBin() => RecycleBinOpened++;
 
     public void CopyToClipboard(string text) => Clipboard = text;
+
+    public List<Uri> OpenedPages { get; } = [];
+
+    public void OpenWebPage(Uri page) => OpenedPages.Add(page);
+}
+
+/// <summary>A GitHub that answers what the test says; downloads write <see cref="Payload"/>.</summary>
+internal sealed class FakeUpdateClient : IUpdateClient
+{
+    public UpdateCheckResult Result { get; set; } = new(UpdateCheckStatus.UpToDate);
+
+    public int Checks { get; private set; }
+
+    public byte[] Payload { get; set; } = [1, 2, 3];
+
+    /// <summary>Thrown by the download instead of writing the file.</summary>
+    public Exception? DownloadError { get; set; }
+
+    public List<string> Downloads { get; } = [];
+
+    public Task<UpdateCheckResult> CheckAsync(Version current, CancellationToken cancellationToken)
+    {
+        Checks++;
+        return Task.FromResult(Result);
+    }
+
+    public Task DownloadAsync(ReleaseInfo release, string targetFile, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        Downloads.Add(targetFile);
+        if (DownloadError is not null)
+        {
+            throw DownloadError;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(targetFile)!);
+        File.WriteAllBytes(targetFile, Payload);
+        progress?.Report(Payload.Length);
+        return Task.CompletedTask;
+    }
+
+    public static ReleaseInfo Release(string version) => new(
+        Version.Parse(version + ".0"),
+        "v" + version,
+        "NSF Cleaner " + version,
+        "notes",
+        new Uri($"https://github.com/Mr-Leywin/nsf-cleaner/releases/tag/v{version}"),
+        new Uri($"https://github.com/Mr-Leywin/nsf-cleaner/releases/download/v{version}/NSFCleaner.exe"),
+        3,
+        new Uri($"https://github.com/Mr-Leywin/nsf-cleaner/releases/download/v{version}/NSFCleaner.exe.sha256"),
+        new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
+}
+
+/// <summary>Records install requests; replaces nothing, starts nothing, closes nothing.</summary>
+internal sealed class FakeAppUpdater : IAppUpdater, IDisposable
+{
+    private readonly TempDirectory _downloads = new();
+
+    public string DownloadFolder => _downloads.Path;
+
+    public string? CannotInstall { get; set; }
+
+    public string? InstallError { get; set; }
+
+    public List<(string File, string Version, byte[] Content)> Installs { get; } = [];
+
+    public int CleanUps { get; private set; }
+
+    public bool CanInstall(out string? problem)
+    {
+        problem = CannotInstall;
+        return problem is null;
+    }
+
+    public string? InstallAndRestart(string downloadedExe, string version)
+    {
+        Installs.Add((downloadedExe, version, File.ReadAllBytes(downloadedExe)));
+        return InstallError;
+    }
+
+    public void CleanUpLeftovers() => CleanUps++;
+
+    public void Dispose() => _downloads.Dispose();
 }
 
 /// <summary>One fixed drive whose "root" is the mock system (nothing outside it is ever scanned).</summary>

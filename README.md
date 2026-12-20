@@ -17,6 +17,7 @@ gider.
 - [Ne yapar?](#ne-yapar)
 - [Kurulumsuz kullanım](#kurulumsuz-kullanım)
 - [Windows SmartScreen uyarısı](#windows-smartscreen-uyarısı)
+- [Güncellemeler](#güncellemeler)
 - [Kullanım](#kullanım)
 - [4 katmanlı risk sistemi](#4-katmanlı-risk-sistemi)
 - [Güvenlik garantileri](#güvenlik-garantileri)
@@ -40,6 +41,7 @@ gider.
 - **Geçmiş:** Yapılan her temizliğin kaydı. Ne silindi, ne atlandı ve neden.
 - **Ayarlar:** Eşikler (büyük dosya boyutu, "eski" sayılma süresi vb.) ve varsayılan silme yöntemi.
 - **Görünüm:** Kenar çubuğundaki "Görünüm" sekmesinde 24 hazır renk teması kategorilere ayrılmış kartlarla seçilir (Nightshift Koyu varsayılan). "Sistem" kartları Windows'un açık/koyu ayarını izler. Aynı sekmede 36 rengin her biri açıklamasıyla tek tek ayarlanarak kendi temanı oluşturabilirsin: renk kutusuna tıkla ya da renk kodu yaz, okunabilirlik (WCAG AA) uyarılarını gör, JSON olarak kopyala ya da web sitesindeki editörden içe aktar. Değişiklikler hemen uygulanır ve kaydedilir. Tasarım dili, `src/Nightshift.Design.Wpf` altındaki Nightshift kitidir; tek exe'ye gömülür.
+- **Güncellemeler:** Açılışta GitHub'da yeni sürüm olup olmadığına bakar. Yeni sürümü sen onaylarsan indirir, SHA-256 ile doğrular ve kendini yeniler. Ayarlar'dan kapatılabilir.
 
 ## Kurulumsuz kullanım
 
@@ -85,6 +87,29 @@ Bu yalnızca ilk açılışta sorulur. Güvenmek için:
 > Windows 11'de **Akıllı Uygulama Denetimi** (Smart App Control) açıksa, Windows imzasız
 > uygulamaları "Yine de çalıştır" seçeneği sunmadan engelleyebilir. Bu durumda uygulamayı
 > kaynaktan derleyerek kullanabilirsin.
+
+## Güncellemeler
+
+NSF Cleaner açıldıktan birkaç saniye sonra GitHub'daki son sürüme bakar. Daha yeni bir sürüm varsa
+kenar çubuğunda **Yeni sürüm var** kartı çıkar; ayrıntılar Ayarlar'daki **Güncellemeler** bölümündedir.
+
+- **Hiçbir şey sormadan kurulmaz.** **Güncelle**'ye basınca ne olacağı söylenir; onaylarsan yeni
+  `NSFCleaner.exe` indirilir.
+- **Doğrulanmadan kurulmaz.** İndirilen dosyanın boyutu, sürümde yayımlanan SHA-256 değeri, ürün adı
+  ve sürüm numarası denetlenir. Biri tutmazsa dosya silinir, kullandığın sürüm olduğu gibi kalır.
+- **Kendini yeniler.** Doğrulanan dosya eski exe'nin yerine konur ve uygulama yeni sürümle yeniden
+  açılır. Eski dosya bir sonraki açılışta silinir. Ayarların, istisnaların ve geçmişin korunur.
+- **Bağlantı koparsa** indirme kaldığı yerden sürer; yine de tamamlanamazsa hiçbir şey değişmez.
+- **Kontrol sende.** "Açılışta güncellemeleri denetle" anahtarıyla kapatılabilir, istenmeyen bir
+  sürüm **Bu sürümü atla** ile geçilebilir; **Şimdi denetle** her zaman çalışır.
+- **Gizlilik:** Yalnızca `api.github.com` üzerinden bu projenin sürüm listesi okunur ve indirilen
+  dosya GitHub'dan gelir. Senden ya da bilgisayarından hiçbir bilgi gönderilmez.
+
+Exe'yi yazma iznin olmayan bir klasöre (ör. `C:\Program Files`) koyduysan ya da uygulamayı kaynaktan
+çalıştırıyorsan otomatik kurulum yerine sürüm sayfası açılır.
+
+> 1.0.0 sürümünde güncelleme denetimi yoktu. 1.0.0 kullanıyorsan 1.1.0'ı bir kez elle indir;
+> sonraki sürümleri uygulama kendisi bulur.
 
 ## Kullanım
 
@@ -154,8 +179,8 @@ sırada en fazla 460 MB bellek kullandı. HDD'lerde tarama daha uzun sürer.
 
 ## Gizlilik ve dosyaların yeri
 
-NSF Cleaner internete bağlanmaz, hiçbir veri göndermez ve kayıt defterine yazmaz. Bütün verisi
-kendi klasöründedir:
+NSF Cleaner yalnızca güncelleme denetimi için internete bağlanır (GitHub'daki sürüm listesi; Ayarlar'dan
+kapatılabilir). Hiçbir veri göndermez ve kayıt defterine yazmaz. Bütün verisi kendi klasöründedir:
 
 | Konum | İçerik |
 | --- | --- |
@@ -163,6 +188,7 @@ kendi klasöründedir:
 | `%LOCALAPPDATA%\NSF Cleaner\logs\` | Uygulama günlükleri (son 14 dosya). Yazılamazsa uygulama uyarır ve günlüğü `%TEMP%\NSF Cleaner\logs\` altına yazar; hangi dosyaya yazıldığı Ayarlar'da görünür |
 | `%LOCALAPPDATA%\NSF Cleaner\history\` | Temizlik kayıtları (Geçmiş sayfası) |
 | `%TEMP%\.net\NSFCleaner\` | .NET'in ilk açılışta exe'den çıkardığı yardımcı dosyalar |
+| `%TEMP%\NSF Cleaner\update\` | İndirilen güncelleme (kurulunca ya da bir sonraki açılışta silinir) |
 
 **Kaldırmak için** `NSFCleaner.exe`'yi ve yukarıdaki iki klasörü (`%LOCALAPPDATA%\NSF Cleaner` ve
 `%TEMP%\.net\NSFCleaner`; varsa `%TEMP%\NSF Cleaner` de) silmen yeterlidir.

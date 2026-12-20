@@ -5,6 +5,7 @@ using NsfCleaner.Core.Drives;
 using NsfCleaner.Core.Paths;
 using NsfCleaner.Core.Protection;
 using NsfCleaner.Core.Scanning;
+using NsfCleaner.Core.Updates;
 using NsfCleaner.UI.Services.Logging;
 using NsfCleaner.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,9 @@ public static class AppServices
         services.AddSingleton<CleanupRunner>();
         services.AddSingleton<ExclusionEditor>();
         services.AddSingleton<AdminRestartFlow>();
+        services.AddSingleton<IUpdateClient>(_ => new UpdateClient(userAgentVersion: AppVersion.Text));
+        services.AddSingleton<IAppUpdater, AppUpdater>();
+        services.AddSingleton<UpdateService>();
 
         // Sidebar order follows registration order.
         AddPage<DashboardViewModel>(services);

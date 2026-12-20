@@ -68,6 +68,53 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Updates -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,16" DataContext="{Binding Updates}">
+                    <StackPanel>
+                        <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Top" Margin="16,2,0,0"
+                                      IsChecked="{Binding CheckAutomatically}"
+                                      AutomationProperties.Name="Açılışta güncellemeleri denetle" />
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.SectionTitle}" Text="Güncellemeler" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Açılışta GitHub'daki sürüm listesine bakılır; senden ya da bilgisayarından hiçbir bilgi gönderilmez. Yeni sürüm yalnızca sen Güncelle'ye basınca indirilir ve SHA-256 ile doğrulanmadan kurulmaz." />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Margin="0,14,0,0" Padding="12,10" CornerRadius="{DynamicResource Ns.CornerRadius.Medium}" BorderThickness="1">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource Brush.SurfaceRaised}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAvailable}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Brush.Accent.Tint}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding StatusText}" AutomationProperties.Name="Güncelleme durumu" />
+                        </Border>
+
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Style="{StaticResource Button.Primary}" Margin="0,0,8,8" Command="{Binding InstallCommand}"
+                                    Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Text.Icon}" FontSize="13" Margin="0,0,8,0" Text="&#xE896;" />
+                                    <TextBlock Text="İndir ve güncelle" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8" Command="{Binding CheckNowCommand}" Content="Şimdi denetle" />
+                            <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8" Command="{Binding OpenReleasePageCommand}" Content="Sürüm notları" />
+                            <Button Style="{StaticResource Button.SecondarySmall}" Margin="0,0,8,8" Command="{Binding SkipCommand}" Content="Bu sürümü atla"
+                                    ToolTip="Açılışta bu sürüm için yeniden haber verme (daha yenisi çıkınca haber verilir)"
+                                    Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Deletion -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                     <StackPanel>

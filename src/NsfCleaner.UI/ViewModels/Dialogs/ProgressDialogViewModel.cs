@@ -51,13 +51,16 @@ public sealed partial class ProgressDialogViewModel : DialogViewModel
 
     public bool CanStop { get; init; } = true;
 
+    /// <summary>Shown once "Durdur" is pressed.</summary>
+    public string StopMessage { get; init; } = "Durduruluyor… Şu anki dosya bitince durur; yapılanlar rapora yazılır.";
+
     [RelayCommand]
     private void Stop()
     {
         if (CanStop && !IsStopping)
         {
             IsStopping = true;
-            Message = "Durduruluyor… Şu anki dosya bitince durur; yapılanlar rapora yazılır.";
+            Message = StopMessage;
             _stop.Cancel();
         }
     }

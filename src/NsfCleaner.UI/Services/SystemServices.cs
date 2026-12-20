@@ -30,6 +30,9 @@ public interface IShellService
     void OpenFolder(string folder);
 
     void CopyToClipboard(string text);
+
+    /// <summary>Opens an https page in the default browser (the release notes).</summary>
+    void OpenWebPage(Uri page);
 }
 
 /// <inheritdoc cref="IShellService" />
@@ -57,6 +60,23 @@ public sealed class ShellService(ILogger<ShellService> logger) : IShellService
     }
 
     public void OpenRecycleBin() => Start("explorer.exe", "shell:RecycleBinFolder");
+
+    public void OpenWebPage(Uri page)
+    {
+        if (page.Scheme != Uri.UriSchemeHttps)
+        {
+            return;
+        }
+
+        try
+        {
+            using var _ = Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "Could not open {Page}", page);
+        }
+    }
 
     public void OpenFolder(string folder)
     {

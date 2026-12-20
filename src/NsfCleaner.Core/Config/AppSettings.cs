@@ -21,6 +21,18 @@ public sealed record AppSettings
     public ExclusionSettings Exclusions { get; init; } = new();
 
     public AppearanceSettings Appearance { get; init; } = new();
+
+    public UpdateSettings Updates { get; init; } = new();
+}
+
+/// <summary>Whether the app asks GitHub for a newer release, and a release the user chose to skip.</summary>
+public sealed record UpdateSettings
+{
+    /// <summary>Look for a new release a few seconds after start. Only GitHub's release list is read; nothing is sent.</summary>
+    public bool CheckAutomatically { get; init; } = true;
+
+    /// <summary>"1.1.0": not announced again on start (a manual check still shows it). A newer release is announced again.</summary>
+    public string? SkippedVersion { get; init; }
 }
 
 /// <summary>How the app looks. The theme list lives in the UI layer; Core only keeps the chosen id.</summary>

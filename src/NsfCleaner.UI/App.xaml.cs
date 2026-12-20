@@ -48,6 +48,9 @@ public partial class App : Application
         var window = _services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+
+        // A few seconds after the window is up, so the check never slows the start.
+        _ = _services.GetRequiredService<UpdateService>().StartAsync(TimeSpan.FromSeconds(4));
     }
 
     protected override void OnExit(ExitEventArgs e)

@@ -54,7 +54,7 @@ public class UiSupportTests
         Assert.Equal("NSF Cleaner", assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product);
         Assert.Equal("NSF Cleaner", assembly.GetCustomAttribute<AssemblyTitleAttribute>()?.Title);
         Assert.Equal("Copyright (c) 2026 Osman Barış MEDİNE (Mr Leywin)", assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright);
-        Assert.StartsWith("1.0.0", assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+        Assert.StartsWith("1.1.0", assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
     }
 
     [Fact]

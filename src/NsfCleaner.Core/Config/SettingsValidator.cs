@@ -92,10 +92,19 @@ public static class SettingsValidator
             Scan = scan,
             Cleanup = cleanup,
             Appearance = appearance,
+            Updates = NormalizeUpdates(input.Updates),
             Exclusions = new ExclusionSettings { UserRules = userRules, BuiltInOverrides = overrides },
         };
 
         return (settings, issues);
+    }
+
+    private static UpdateSettings NormalizeUpdates(UpdateSettings? updates)
+    {
+        updates ??= new UpdateSettings();
+        return Updates.UpdateVersions.TryParse(updates.SkippedVersion, out var skipped)
+            ? updates with { SkippedVersion = Updates.UpdateVersions.Format(skipped) }
+            : updates with { SkippedVersion = null };
     }
 
     private static AppearanceSettings NormalizeAppearance(AppearanceSettings appearance, List<string> issues)

@@ -34,8 +34,10 @@ public sealed partial class SettingsViewModel : PageViewModel
         AdminRestartFlow admin,
         ScanWorkflow workflow,
         CleanupRunner runner,
-        LogHealth log)
+        LogHealth log,
+        UpdateService updates)
     {
+        Updates = updates;
         _settings = settings;
         _paths = paths;
         _dialogs = dialogs;
@@ -91,6 +93,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     public override string IconGlyph => "";
 
     public IReadOnlyList<SettingFieldViewModel> Fields { get; }
+
+    /// <summary>The "Güncellemeler" card.</summary>
+    public UpdateService Updates { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRecycleDefault), nameof(IsPermanentDefault))]

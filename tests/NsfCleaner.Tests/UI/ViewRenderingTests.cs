@@ -145,6 +145,10 @@ public class ViewRenderingTests
         ui.Results.SelectedRow = ui.Results.AllLeaves.First(l => l.IsDuplicateCopy);
         ui.Results.SelectDuplicateRuleCommand.Execute(KeeperRuleOption.All.Single(o => o.Rule == KeeperRule.KeepInLocation));
 
+        // A newer release on GitHub: the sidebar card and the Güncellemeler card in Ayarlar.
+        ui.UpdateClient.Result = new(Core.Updates.UpdateCheckStatus.Available, FakeUpdateClient.Release("9.0.0"));
+        await ui.Updates.CheckAsync(manual: false);
+
         var window = new NsfCleaner.UI.MainWindow(ui.Main, new ShellRecycleBin());
         var root = (FrameworkElement)window.Content;
         window.Content = null;
